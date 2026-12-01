@@ -6,7 +6,7 @@ import { AuthForm } from './ui/AuthForm';
 
 interface LoginScreenProps {
   authError?: string | null;
-  onBackToLanding?: () => void;
+  onBack?: () => void;
 }
 
 const HIGHLIGHTS = [
@@ -40,7 +40,7 @@ function getAuthErrorMessage(error: unknown): string {
   return message || 'تعذر إكمال الطلب. تحقق من إعدادات Supabase وحاول مجددًا.';
 }
 
-export function LoginScreen({ authError, onBackToLanding }: LoginScreenProps) {
+export function LoginScreen({ authError, onBack }: LoginScreenProps) {
   const [notice, setNotice] = useState('');
   const isConfigured = missingSupabaseConfig.length === 0 && supabase !== null;
 
@@ -150,14 +150,14 @@ export function LoginScreen({ authError, onBackToLanding }: LoginScreenProps) {
             بياناتك تُحفظ محليًا أولًا، ثم تُزامَن مع حسابك تلقائيًا.
           </p>
 
-          {onBackToLanding && (
+          {onBack && (
             <button
               type="button"
-              onClick={onBackToLanding}
+              onClick={onBack}
               className="flex w-full cursor-pointer items-center justify-center gap-1.5 text-xs text-jade-100/60 transition-colors hover:text-gold-300"
             >
               <ArrowRight className="h-3.5 w-3.5" />
-              العودة إلى الصفحة الرئيسية
+              العودة إلى التطبيق
             </button>
           )}
         </div>

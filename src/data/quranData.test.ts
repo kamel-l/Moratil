@@ -1,67 +1,53 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getAllQuranAyahs, getSurahWithAyahs } from './quranData';
-import { ALL_SURAHS } from './quranSurahsList';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { getAllQuranAyahs, getAyahPageNumber, getSurahWithAyahs } from './quranData';
 
-describe('getSurahWithAyahs', () => {
-  afterEach(() => {
+/**
+ * The Hafs text ships as a generated, committed asset (`public/quran/hafs.json`).
+ * The tests read that same file, so an accidental change to the asset fails here
+ * instead of silently reaching the app.
+ */
+const here = dirname(fileURLToPath(import.meta.url));
+const hafsAsset: unknown = JSON.parse(
+  readFileSync(join(here, '..', '..', 'public', 'quran', 'hafs.json'), 'utf8'),
+);
+
+describe('bundled Hafs text', () => {
+  beforeAll(() => {
+    vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => hafsAsset }));
+  });
+
+  afterAll(() => {
     vi.unstubAllGlobals();
   });
 
-  it('loads the complete surah when bundled data is incomplete', async () => {
-    const ayahs = Array.from({ length: 30 }, (_, index) => ({
-      numberInSurah: index + 1,
-      text: `آية ${index + 1}`,
-      juz: 29,
-      page: 562,
-    }));
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        data: [
-          {
-            name: 'Al-Mulk',
-            englishName: 'Al-Mulk',
-            revelationType: 'Meccan',
-            numberOfAyahs: 30,
-            ayahs,
-          },
-          { ayahs: ayahs.map((ayah) => ({ text: ayah.text })) },
-        ],
-      }),
-    });
-    vi.stubGlobal('fetch', fetchMock);
-
+  it('loads a complete surah from the local asset', async () => {
     const surah = await getSurahWithAyahs(67);
 
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(surah.number).toBe(67);
     expect(surah.ayahs).toHaveLength(30);
     expect(surah.ayahs[0].numberInSurah).toBe(1);
     expect(surah.ayahs[29].numberInSurah).toBe(30);
+    expect(surah.ayahs[0].page).toBe(562);
+    // The bundled tafsir is merged onto the local text for the preloaded surahs.
+    expect(surah.ayahs[0].tafsir).toBeTruthy();
   });
 
-  it('loads and validates Quran text for mutashabihat practice', async () => {
-    const surahs = ALL_SURAHS.map((surah) => ({
-      number: surah.number,
-      name: surah.name,
-      ayahs: Array.from({ length: surah.numberOfAyahs }, (_, index) => ({
-        numberInSurah: index + 1,
-        text: `نص الآية ${index + 1}`,
-      })),
-    }));
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ data: { surahs } }),
-    });
-    vi.stubGlobal('fetch', fetchMock);
-
+  it('returns the whole Quran from the local asset', async () => {
     const ayahs = await getAllQuranAyahs();
 
-    expect(fetchMock).toHaveBeenCalledOnce();
     expect(ayahs).toHaveLength(6236);
     expect(ayahs[0]).toMatchObject({
       surahNumber: 1,
-      surahName: ALL_SURAHS[0].name,
+      surahName: 'الفاتحة',
       numberInSurah: 1,
     });
+  });
+
+  it('reads Madani page numbers without the network', async () => {
+    await expect(getAyahPageNumber(1, 1)).resolves.toBe(1);
+    await expect(getAyahPageNumber(2, 255)).resolves.toBe(42);
   });
 });

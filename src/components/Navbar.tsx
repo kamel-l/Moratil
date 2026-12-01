@@ -2,18 +2,17 @@ import React from 'react';
 import {
   AlertTriangle,
   BarChart3,
-  BookOpen,
   CalendarClock,
   Cloud,
   CloudOff,
   Flame,
   GraduationCap,
+  HardDrive,
   House,
   Loader2,
+  LogIn,
   LogOut,
-  Mic,
   Sparkles,
-  Trophy,
   Volume2,
 } from 'lucide-react';
 import type { AppTab, Riwaya, UserStats } from '../types/quran';
@@ -23,16 +22,14 @@ import { cn } from '../utils/cn';
 const NAV_ITEMS: { id: AppTab; label: string; icon: typeof House }[] = [
   { id: 'home', label: 'الرئيسية', icon: House },
   { id: 'memorize', label: 'وضع الحفظ', icon: GraduationCap },
-  { id: 'recite', label: 'التسميع والتصحيح', icon: Mic },
   { id: 'revision', label: 'خطط المراجعة والتثبيت', icon: CalendarClock },
-  { id: 'explorer', label: 'المصحف والتفسير', icon: BookOpen },
-  { id: 'competition', label: 'التحديات اليومية', icon: Trophy },
   { id: 'stats', label: 'إحصائيات الأداء', icon: BarChart3 },
 ];
 
 interface NavbarProps {
-  userEmail: string;
+  userEmail: string | null;
   onSignOut: () => void;
+  onOpenLogin: () => void;
   currentTab: AppTab;
   onSelectTab: (tab: AppTab) => void;
   stats: UserStats;
@@ -49,6 +46,7 @@ interface NavbarProps {
 }
 
 const SYNC_LABELS: Record<ProgressSyncStatus, string> = {
+  local: 'محفوظ على الجهاز',
   syncing: 'جارٍ المزامنة',
   synced: 'محفوظ في السحابة',
   error: 'تعذرت المزامنة',
@@ -104,6 +102,7 @@ function PointsChip({ points, onClick }: { points: number; onClick: () => void }
 export const Navbar: React.FC<NavbarProps> = ({
   userEmail,
   onSignOut,
+  onOpenLogin,
   currentTab,
   onSelectTab,
   stats,
@@ -119,7 +118,13 @@ export const Navbar: React.FC<NavbarProps> = ({
   onRiwayaChange,
 }) => {
   const SyncIcon =
-    syncStatus === 'syncing' ? Loader2 : syncStatus === 'error' ? CloudOff : Cloud;
+    syncStatus === 'syncing'
+      ? Loader2
+      : syncStatus === 'error'
+        ? CloudOff
+        : syncStatus === 'local'
+          ? HardDrive
+          : Cloud;
 
   const syncChip = (
     <button
@@ -234,16 +239,29 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="hidden lg:inline">{isAudioPlaying ? 'قارئ نشط' : 'التلاوة'}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={onSignOut}
-              className="flex shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2 py-1.5 text-xs font-medium text-jade-100/70 transition hover:border-red-500/40 hover:bg-red-500/15 hover:text-red-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400 cursor-pointer"
-              title={`تسجيل الخروج من ${userEmail}`}
-              aria-label="تسجيل الخروج"
-            >
-              <LogOut className="h-4 w-4 shrink-0" />
-              <span className="hidden sm:inline">خروج</span>
-            </button>
+            {userEmail ? (
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="flex shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2 py-1.5 text-xs font-medium text-jade-100/70 transition hover:border-red-500/40 hover:bg-red-500/15 hover:text-red-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400 cursor-pointer"
+                title={`تسجيل الخروج من ${userEmail}`}
+                aria-label="تسجيل الخروج"
+              >
+                <LogOut className="h-4 w-4 shrink-0" />
+                <span className="hidden sm:inline">خروج</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenLogin}
+                className="flex shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2 py-1.5 text-xs font-medium text-jade-100/70 transition hover:border-gold-400/40 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400 cursor-pointer"
+                title="تسجيل الدخول لمزامنة تقدمك بين أجهزتك"
+                aria-label="تسجيل الدخول"
+              >
+                <LogIn className="h-4 w-4 shrink-0" />
+                <span className="hidden sm:inline">دخول</span>
+              </button>
+            )}
           </div>
         </div>
 

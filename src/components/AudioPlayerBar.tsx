@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
+  ListMusic,
   Pause,
   Play,
   Repeat,
@@ -10,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { Reciter, Riwaya, Surah } from '../types/quran';
+import type { SurahMeta } from '../data/quranSurahsList';
 import { POPULAR_RECITERS, getAyahAudioUrl, getAudioAyahNumber } from '../utils/audioReciters';
 import { formatTime } from '../utils/arabicUtils';
 import { cn } from '../utils/cn';
@@ -21,6 +23,9 @@ interface AudioPlayerBarProps {
   onSelectReciter: (reciter: Reciter) => void;
   onClose: () => void;
   onAyahChange: (ayahNum: number) => void;
+  /** سور الرواية الحالية لاختيار سورة جديدة للتلاوة. */
+  allSurahs: readonly SurahMeta[];
+  onSelectSurah: (surahNumber: number) => void;
   isOpen: boolean;
   riwaya?: Riwaya;
 }
@@ -39,6 +44,8 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
   onSelectReciter,
   onClose,
   onAyahChange,
+  allSurahs,
+  onSelectSurah,
   isOpen,
   riwaya = 'hafs',
 }) => {
@@ -49,6 +56,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
   const [repeatCounter, setRepeatCounter] = useState(0);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [showReciterPicker, setShowReciterPicker] = useState(false);
+  const [showSurahPicker, setShowSurahPicker] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement>(null);
 
@@ -184,9 +192,23 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-serif text-sm font-bold text-stone-100">
-                      سورة {currentSurah.name} (آية {currentAyahNumber})
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowSurahPicker((open) => !open);
+                        setShowReciterPicker(false);
+                      }}
+                      aria-expanded={showSurahPicker}
+                      className="flex items-center gap-1.5 font-serif text-sm font-bold text-stone-100 transition-colors hover:text-emerald-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+                    >
+                      <ListMusic className="h-3.5 w-3.5" />
+                      <span>
+                        سورة {currentSurah.name} (آية {currentAyahNumber})
+                      </span>
+                      <ChevronDown
+                        className={cn('h-3.5 w-3.5 transition-transform', showSurahPicker && 'rotate-180')}
+                      />
+                    </button>
                     {selectedReciter.hasTeacherStyle && (
                       <span className="rounded-md border border-emerald-700 bg-emerald-900/90 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
                         مصحف معلّم
@@ -195,7 +217,10 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={() => setShowReciterPicker((open) => !open)}
+                    onClick={() => {
+                      setShowReciterPicker((open) => !open);
+                      setShowSurahPicker(false);
+                    }}
                     aria-expanded={showReciterPicker}
                     className="flex items-center gap-1 text-xs text-stone-400 transition-colors hover:text-emerald-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
                   >
@@ -340,6 +365,40 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                   </button>
                 );
               })}
+            </div>
+          )}
+
+          {showSurahPicker && (
+            <div className="mx-auto mt-3 max-w-3xl border-t border-stone-800 pt-3">
+              <div className="max-h-52 overflow-y-auto pr-1">
+                <div className="grid grid-cols-2 gap-1.5 text-xs sm:grid-cols-3 md:grid-cols-4">
+                  {allSurahs.map((surah) => {
+                    const isCurrent = surah.number === currentSurah.number;
+                    return (
+                      <button
+                        key={surah.number}
+                        type="button"
+                        onClick={() => {
+                          onSelectSurah(surah.number);
+                          setShowSurahPicker(false);
+                        }}
+                        aria-pressed={isCurrent}
+                        className={cn(
+                          'flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-right transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400',
+                          isCurrent
+                            ? 'border border-emerald-600 bg-emerald-900/80 text-emerald-200'
+                            : 'bg-stone-800/80 text-stone-300 hover:bg-stone-700',
+                        )}
+                      >
+                        <span className="truncate">{surah.name}</span>
+                        <span className="shrink-0 text-[10px] text-stone-500">
+                          {surah.number.toLocaleString('ar-EG')}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           )}
         </div>

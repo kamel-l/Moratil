@@ -1,20 +1,10 @@
-import type {
-  UserStats,
-  VerseMastery,
-  RevisionPlan,
-  Badge,
-  FriendUser,
-  QuranChallenge,
-  Riwaya,
-} from '../types/quran';
+import type { UserStats, VerseMastery, RevisionPlan, Badge, Riwaya } from '../types/quran';
 import { supabase } from './supabase';
 import { fetchNormalizedProgress, saveNormalizedProgress } from './normalizedProgressService';
 
 const STATS_KEY = 'murattil_user_stats';
 const MASTERY_KEY = 'murattil_verse_mastery';
 const PLANS_KEY = 'murattil_revision_plans';
-const FRIENDS_KEY = 'murattil_friends';
-const CHALLENGES_KEY = 'murattil_challenges';
 const DAILY_ACTIVITY_KEY = 'murattil_daily_activity';
 const DAILY_GOAL_KEY = 'murattil_daily_verse_goal';
 const REVISION_REMINDER_KEY = 'murattil_revision_reminder';
@@ -24,8 +14,6 @@ const STORAGE_KEYS = [
   STATS_KEY,
   MASTERY_KEY,
   PLANS_KEY,
-  FRIENDS_KEY,
-  CHALLENGES_KEY,
   DAILY_ACTIVITY_KEY,
   DAILY_GOAL_KEY,
   REVISION_REMINDER_KEY,
@@ -38,7 +26,8 @@ const MIN_EASE_FACTOR = 1.3;
 const MAX_EASE_FACTOR = 3;
 const MAX_INTERVAL_DAYS = 365;
 
-export type ProgressSyncStatus = 'syncing' | 'synced' | 'error';
+/** `local` means the app runs without an account: progress stays on the device. */
+export type ProgressSyncStatus = 'local' | 'syncing' | 'synced' | 'error';
 
 export interface DailyRecitationActivity {
   date: string;
@@ -743,7 +732,7 @@ export function getVersesDueForReview(
 }
 
 // ────────────────────────────────────────────────────────────
-// Revision plans, friends & challenges
+// Revision plans
 // ────────────────────────────────────────────────────────────
 
 function isRevisionPlan(value: unknown): value is RevisionPlan {
@@ -753,19 +742,6 @@ function isRevisionPlan(value: unknown): value is RevisionPlan {
     typeof value.title === 'string' &&
     typeof value.category === 'string' &&
     Array.isArray(value.targetSurahs)
-  );
-}
-
-function isFriend(value: unknown): value is FriendUser {
-  return isRecord(value) && typeof value.id === 'string' && typeof value.name === 'string';
-}
-
-function isChallenge(value: unknown): value is QuranChallenge {
-  return (
-    isRecord(value) &&
-    typeof value.id === 'string' &&
-    typeof value.title === 'string' &&
-    typeof value.surahNumber === 'number'
   );
 }
 
@@ -785,78 +761,6 @@ export function saveRevisionPlans(plans: RevisionPlan[]): void {
 export function resetRevisionData(): void {
   saveRevisionPlans([]);
   saveVerseMasteryMap({});
-}
-
-export function getFriends(): FriendUser[] {
-  const stored = readJson(storageKey(FRIENDS_KEY));
-  if (stored === undefined) {
-    saveFriends([]);
-    return [];
-  }
-  return readJsonArray(storageKey(FRIENDS_KEY), isFriend);
-}
-
-export function saveFriends(friends: FriendUser[]): void {
-  writeJson(storageKey(FRIENDS_KEY), friends);
-}
-
-export function getChallenges(): QuranChallenge[] {
-  const stored = readJson(storageKey(CHALLENGES_KEY));
-  if (stored === undefined) {
-    saveChallenges([]);
-    return [];
-  }
-  return readJsonArray(storageKey(CHALLENGES_KEY), isChallenge);
-}
-
-export function saveChallenges(challenges: QuranChallenge[]): void {
-  writeJson(storageKey(CHALLENGES_KEY), challenges);
-}
-
-/** ✅ جديد — ينشئ أو يستبدل تحديًا مع طابع زمني */
-export function upsertChallenge(challenge: QuranChallenge): void {
-  const list = getChallenges();
-  const idx = list.findIndex((c) => c.id === challenge.id);
-  const enriched: QuranChallenge = {
-    ...challenge,
-    createdAt: challenge.createdAt ?? Date.now(),
-    attempts: challenge.attempts ?? 0,
-  };
-  if (idx >= 0) list[idx] = enriched;
-  else list.unshift(enriched);
-  saveChallenges(list);
-}
-
-/** ✅ جديد — يسجّل محاولة نتيجة تحدي ويعيد التحديث (أو null إن لم يوجد) */
-export function recordChallengeResult(
-  challengeId: string,
-  result: { score: number; perfectAyahs: number },
-): QuranChallenge | null {
-  const list = getChallenges();
-  const idx = list.findIndex((c) => c.id === challengeId);
-  if (idx < 0) return null;
-
-  const c = list[idx];
-  const safeScore = Math.max(0, Math.min(100, Math.round(result.score)));
-  const prevBest = c.bestScore ?? 0;
-  const passed = safeScore >= 60;
-
-  const updated: QuranChallenge = {
-    ...c,
-    bestScore: Math.max(prevBest, safeScore),
-    bestAyahsPerfect: Math.max(c.bestAyahsPerfect ?? 0, result.perfectAyahs),
-    attempts: (c.attempts ?? 0) + 1,
-    completed: c.completed || passed,
-    completedAt: c.completedAt ?? (passed ? Date.now() : null),
-  };
-  list[idx] = updated;
-  saveChallenges(list);
-  return updated;
-}
-
-export function resetCompetitionData(): void {
-  saveFriends([]);
-  saveChallenges([]);
 }
 
 // ────────────────────────────────────────────────────────────

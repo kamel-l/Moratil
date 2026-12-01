@@ -26,10 +26,14 @@ type UnitSize = number | 'page';
 type DisplayMode = 'cards' | 'mushaf';
 
 interface MemorizationModeProps {
-  allSurahs: SurahMeta[];
+  allSurahs: readonly SurahMeta[];
   selectedReciter: Reciter;
   onSelectReciter: (reciter: Reciter) => void;
   riwaya: Riwaya; // ✅ الرواية الحالية لتحميل النص الصحيح
+  /** السورة التي يفتحها التطبيق عند الدخول إلى وضع الحفظ (من آخر موضع). */
+  initialSurahNumber?: number;
+  /** الآية التي يبدأ منها النطاق عند الدخول إلى وضع الحفظ (من آخر موضع). */
+  initialAyahNumber?: number;
 }
 
 interface PlaybackSession {
@@ -289,8 +293,10 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
   selectedReciter,
   onSelectReciter,
   riwaya,
+  initialSurahNumber,
+  initialAyahNumber,
 }) => {
-  const [surahNumber, setSurahNumber] = useState(1);
+  const [surahNumber, setSurahNumber] = useState(initialSurahNumber ?? 1);
   const [surah, setSurah] = useState<Surah | null>(null);
   const [startAyah, setStartAyah] = useState(1);
   const [endAyah, setEndAyah] = useState(7);
@@ -308,6 +314,9 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
   const [pageMetadataError, setPageMetadataError] = useState<string | null>(null);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
+  // تُطبَّق الآية الابتدائية مرة واحدة فقط عند أول تحميل، حتى لا تعود مع كل تغيير للسورة.
+  const initialAyahNumberRef = useRef(initialAyahNumber);
+  const hasAppliedInitialAyahRef = useRef(false);
 
   // ✅ قرّاء متوافقون مع الرواية الحالية
   const reciterPool = useMemo<Reciter[]>(() => {
@@ -376,8 +385,18 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
         setSurah(surahWithPages);
 
         const pages = [...new Set(surahWithPages.ayahs.map(pageOf))].sort((a, b) => a - b);
-        setStartAyah(1);
-        setEndAyah(surahWithPages.ayahs.length);
+        const lastAyah = surahWithPages.ayahs.length;
+        const requestedAyah = initialAyahNumberRef.current;
+        const startAt =
+          !hasAppliedInitialAyahRef.current &&
+          requestedAyah &&
+          requestedAyah > 0 &&
+          requestedAyah <= lastAyah
+            ? requestedAyah
+            : 1;
+        hasAppliedInitialAyahRef.current = true;
+        setStartAyah(startAt);
+        setEndAyah(lastAyah);
         setStartPage(pages[0] ?? 1);
         setEndPage(pages[pages.length - 1] ?? 1);
 

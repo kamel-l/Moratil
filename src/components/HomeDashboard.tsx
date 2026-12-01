@@ -5,7 +5,6 @@ import {
   ChevronLeft,
   Flame,
   GraduationCap,
-  Mic,
   Minus,
   Orbit,
   Plus,
@@ -25,7 +24,6 @@ interface HomeDashboardProps {
   stats: UserStats;
   verseMasteryMap: Record<string, VerseMastery>;
   forgottenVersesCount: number;
-  onStartSession: () => void;
   onOpenMemorization: () => void;
   onResumeVerse: (surahNumber: number, ayahNumber: number) => void;
   onOpenReview: () => void;
@@ -36,7 +34,6 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   stats,
   verseMasteryMap,
   forgottenVersesCount,
-  onStartSession,
   onOpenMemorization,
   onResumeVerse,
   onOpenReview,
@@ -94,19 +91,9 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               وردٌ يسير، وأثرٌ يبقى
             </h1>
             <p className="max-w-xl text-sm leading-7 text-emerald-50/85">
-              تابع حفظك ومراجعتك على مهل. ابدأ جلسة تسميع جديدة أو أكمل من آخر موضع وصلت إليه.
+              تابع حفظك ومراجعتك على مهل، وابدأ وضع الحفظ أو أكمل من آخر موضع وصلت إليه.
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
-              <Button
-                variant="accent"
-                size="lg"
-                icon={<Mic className="h-5 w-5" />}
-                onClick={onStartSession}
-                className="bg-amber-200 text-emerald-950 shadow-lg shadow-black/10 hover:bg-amber-100 focus-visible:outline-amber-200"
-              >
-                ابدأ جلسة تسميع
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
               <Button
                 size="lg"
                 icon={<GraduationCap className="h-5 w-5 text-amber-200" />}

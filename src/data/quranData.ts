@@ -1,14 +1,6 @@
-import { Surah, Ayah, Riwaya } from '../types/quran';
-import { ALL_SURAHS } from './quranSurahsList';
-import { getSurahMetaForRiwaya } from './riwayat';
+import { Surah, Riwaya } from '../types/quran';
+import { getRiwayahTotalAyahs, getSurahMetaForRiwaya } from './riwayat';
 import { WARSH_TOTAL_AYAHS } from './warshManifest';
-
-interface ApiAyah {
-  numberInSurah: number;
-  text: string;
-  juz: number;
-  page: number;
-}
 
 // Core pre-loaded surahs with Uthmani Arabic script and authentic Tafsir Al-Muyassar (التفسير الميسر)
 export const PRELOADED_SURAHS: Record<number, Surah> = {
@@ -770,19 +762,11 @@ export const PRELOADED_SURAHS: Record<number, Surah> = {
 };
 
 /**
- * In-memory cache for surahs fetched dynamically from Quran API
+ * In-memory caches for the locally bundled Quran text.
  */
-const dynamicSurahCache: Record<number, Surah> = {};
 const quranPageCache: Record<string, QuranPageAyah[]> = {};
-const surahPageCache: Record<number, (number | undefined)[]> = {};
 let fullQuranTextCache: QuranTextAyah[] | null = null;
 let fullQuranTextRequest: Promise<QuranTextAyah[]> | null = null;
-
-function hasCompleteAyahSequence(ayahs: Ayah[], expectedCount: number): boolean {
-  return (
-    ayahs.length === expectedCount && ayahs.every((ayah, index) => ayah.numberInSurah === index + 1)
-  );
-}
 
 export interface QuranPageAyah {
   surahNumber: number;
@@ -1000,153 +984,211 @@ async function getWarshQuranTextAyahs(): Promise<QuranTextAyah[]> {
   });
 }
 
+interface HafsSurahEntry {
+  number: number;
+  ayahCount: number;
+  ayahs: string[];
+  pages: number[];
+  juz: number[];
+}
+
+export interface HafsDocument {
+  riwaya: 'hafs';
+  nameAr: string;
+  totalAyahs: number;
+  surahs: HafsSurahEntry[];
+}
+
+const HAFS_TEXT_URL = `${import.meta.env.BASE_URL}quran/hafs.json`;
+
+let hafsDocumentCache: HafsDocument | null = null;
+let hafsDocumentRequest: Promise<HafsDocument> | null = null;
+
+export function isHafsTextLoaded(): boolean {
+  return hafsDocumentCache !== null;
+}
+
+/**
+ * Validates the generated Hafs file before any of it reaches a screen. The file
+ * is built once by `scripts/build-hafs-data.mjs`, so a malformed download means
+ * the asset is corrupt, not that the text needs "fixing".
+ */
+function parseHafsDocument(value: unknown): HafsDocument {
+  if (!isRecord(value) || value.riwaya !== 'hafs' || !Array.isArray(value.surahs)) {
+    throw new Error('ملف نص رواية حفص غير صالح.');
+  }
+  if (value.surahs.length !== 114) {
+    throw new Error('ملف نص رواية حفص لا يحتوي على 114 سورة.');
+  }
+
+  const expectedTotal = getRiwayahTotalAyahs('hafs');
+  const surahs: HafsSurahEntry[] = [];
+  let total = 0;
+
+  for (let index = 0; index < 114; index += 1) {
+    const raw = value.surahs[index];
+    if (!isRecord(raw) || raw.number !== index + 1) {
+      throw new Error(`بيانات السورة ${index + 1} غير صالحة في نص حفص.`);
+    }
+    const { ayahs, pages, juz } = raw;
+    if (!Array.isArray(ayahs) || !Array.isArray(pages) || !Array.isArray(juz)) {
+      throw new Error(`بيانات السورة ${index + 1} غير مكتملة في نص حفص.`);
+    }
+
+    const expected = getSurahMetaForRiwaya('hafs', index + 1).numberOfAyahs;
+    if (ayahs.length !== expected || pages.length !== expected || juz.length !== expected) {
+      throw new Error(`عدد آيات السورة ${index + 1} لا يطابق ترقيم رواية حفص.`);
+    }
+
+    const texts: string[] = [];
+    const pageNumbers: number[] = [];
+    const juzNumbers: number[] = [];
+
+    for (let position = 0; position < expected; position += 1) {
+      const text = ayahs[position];
+      const page = pages[position];
+      const juzNumber = juz[position];
+
+      if (typeof text !== 'string' || text.trim() === '') {
+        throw new Error(`الآية ${index + 1}:${position + 1} فارغة في نص حفص.`);
+      }
+      if (typeof page !== 'number' || !Number.isInteger(page) || page < 1 || page > 604) {
+        throw new Error(`رقم صفحة غير صالح للآية ${index + 1}:${position + 1}.`);
+      }
+      if (
+        typeof juzNumber !== 'number' ||
+        !Number.isInteger(juzNumber) ||
+        juzNumber < 1 ||
+        juzNumber > 30
+      ) {
+        throw new Error(`رقم جزء غير صالح للآية ${index + 1}:${position + 1}.`);
+      }
+
+      texts.push(text);
+      pageNumbers.push(page);
+      juzNumbers.push(juzNumber);
+    }
+
+    total += expected;
+    surahs.push({
+      number: index + 1,
+      ayahCount: expected,
+      ayahs: texts,
+      pages: pageNumbers,
+      juz: juzNumbers,
+    });
+  }
+
+  if (total !== expectedTotal) {
+    throw new Error(`نص رواية حفص غير مكتمل: ${total} آية بدل ${expectedTotal}.`);
+  }
+
+  return {
+    riwaya: 'hafs',
+    nameAr: typeof value.nameAr === 'string' ? value.nameAr : 'حفص عن عاصم',
+    totalAyahs: total,
+    surahs,
+  };
+}
+
+/**
+ * Loads the bundled Hafs text once per session. The asset is local (served from
+ * `public/quran`), so the app never needs a Quran API for its text.
+ */
+export function loadHafsText(): Promise<HafsDocument> {
+  if (hafsDocumentCache) return Promise.resolve(hafsDocumentCache);
+  if (hafsDocumentRequest) return hafsDocumentRequest;
+
+  hafsDocumentRequest = fetch(HAFS_TEXT_URL)
+    .then(async (response) => {
+      if (!response.ok) {
+        throw new Error(`تعذر تحميل نص رواية حفص (${response.status}).`);
+      }
+      const document = parseHafsDocument((await response.json()) as unknown);
+      hafsDocumentCache = document;
+      return document;
+    })
+    .catch((error: unknown) => {
+      hafsDocumentRequest = null;
+      throw error;
+    });
+
+  return hafsDocumentRequest;
+}
+
+async function getHafsSurah(surahNumber: number): Promise<Surah> {
+  const meta = getSurahMetaForRiwaya('hafs', surahNumber);
+  const document = await loadHafsText();
+  const entry = document.surahs[surahNumber - 1];
+  if (!entry) throw new Error(`السورة ${surahNumber} غير موجودة في نص رواية حفص.`);
+
+  // The bundled tafsir and keyword meanings live in PRELOADED_SURAHS; the text,
+  // page and juz always come from the generated asset.
+  const preloaded = PRELOADED_SURAHS[surahNumber];
+
+  return {
+    number: meta.number,
+    name: meta.name,
+    englishName: meta.englishName,
+    revelationType: meta.revelationType,
+    numberOfAyahs: meta.numberOfAyahs,
+    juzStart: meta.juzStart,
+    pageStart: meta.pageStart,
+    ayahs: entry.ayahs.map((text, index) => {
+      const extra = preloaded?.ayahs[index];
+      return {
+        numberInSurah: index + 1,
+        text,
+        juz: entry.juz[index],
+        page: entry.pages[index],
+        tafsir: extra?.tafsir,
+        keyWordsMeaning: extra?.keyWordsMeaning,
+      };
+    }),
+  };
+}
+
+async function getHafsQuranTextAyahs(): Promise<QuranTextAyah[]> {
+  const document = await loadHafsText();
+  return document.surahs.flatMap((entry) => {
+    const meta = getSurahMetaForRiwaya('hafs', entry.number);
+    return entry.ayahs.map((text, index) => ({
+      surahNumber: entry.number,
+      surahName: meta.name,
+      numberInSurah: index + 1,
+      text,
+    }));
+  });
+}
+
 export async function getAllQuranAyahs(riwaya: Riwaya = 'hafs'): Promise<QuranTextAyah[]> {
   if (riwaya === 'warsh') return getWarshQuranTextAyahs();
 
   if (fullQuranTextCache) return fullQuranTextCache;
   if (fullQuranTextRequest) return fullQuranTextRequest;
 
-  fullQuranTextRequest = (async () => {
-    const response = await fetch('https://api.alquran.cloud/v1/quran/quran-uthmani');
-    if (!response.ok) {
-      throw new Error(`تعذر تحميل نص القرآن للتدريب على المتشابهات (${response.status}).`);
-    }
+  fullQuranTextRequest = getHafsQuranTextAyahs()
+    .then((ayahs) => {
+      fullQuranTextCache = ayahs;
+      return ayahs;
+    })
+    .catch((error: unknown) => {
+      fullQuranTextRequest = null;
+      throw error;
+    });
 
-    const payload: unknown = await response.json();
-    if (!isRecord(payload) || !isRecord(payload.data) || !Array.isArray(payload.data.surahs)) {
-      throw new Error('استجابة نص القرآن للمتشابهات غير صالحة.');
-    }
-
-    const ayahs: QuranTextAyah[] = [];
-    for (const rawSurah of payload.data.surahs) {
-      if (!isRecord(rawSurah) || !Array.isArray(rawSurah.ayahs)) {
-        throw new Error('بيانات إحدى سور القرآن غير صالحة.');
-      }
-      const surahNumber = rawSurah.number;
-      if (
-        typeof surahNumber !== 'number' ||
-        !Number.isInteger(surahNumber) ||
-        surahNumber < 1 ||
-        surahNumber > ALL_SURAHS.length
-      ) {
-        throw new Error('رقم سورة غير صالح في بيانات القرآن.');
-      }
-      const surahMeta = ALL_SURAHS[surahNumber - 1];
-      const surahName = surahMeta?.name ?? (typeof rawSurah.name === 'string' ? rawSurah.name : '');
-      for (const rawAyah of rawSurah.ayahs) {
-        if (
-          !isRecord(rawAyah) ||
-          typeof rawAyah.numberInSurah !== 'number' ||
-          !Number.isInteger(rawAyah.numberInSurah) ||
-          typeof rawAyah.text !== 'string'
-        ) {
-          throw new Error(`بيانات آية غير صالحة في سورة ${surahNumber}.`);
-        }
-        ayahs.push({
-          surahNumber,
-          surahName,
-          numberInSurah: rawAyah.numberInSurah,
-          text: rawAyah.text,
-        });
-      }
-    }
-
-    const expectedAyahCount = ALL_SURAHS.reduce((total, surah) => total + surah.numberOfAyahs, 0);
-    if (ayahs.length !== expectedAyahCount) {
-      throw new Error('بيانات القرآن غير مكتملة؛ تعذر بدء تدريب المتشابهات.');
-    }
-    fullQuranTextCache = ayahs;
-    return ayahs;
-  })();
-
-  try {
-    return await fullQuranTextRequest;
-  } catch (error) {
-    fullQuranTextRequest = null;
-    throw error;
-  }
+  return fullQuranTextRequest;
 }
 
 /**
- * Loads a Surah either from bundled high-precision data or fetches dynamically from Quran API
+ * Loads a Surah from the text bundled with the app, for the requested riwayah.
  */
-export async function getSurahWithAyahs(surahNumber: number, riwaya: Riwaya = 'hafs'): Promise<Surah> {
+export async function getSurahWithAyahs(
+  surahNumber: number,
+  riwaya: Riwaya = 'hafs',
+): Promise<Surah> {
   if (riwaya === 'warsh') return getWarshSurah(surahNumber);
-
-  const meta = ALL_SURAHS.find((s) => s.number === surahNumber);
-  const expectedAyahCount = meta?.numberOfAyahs;
-
-  const preloadedSurah = PRELOADED_SURAHS[surahNumber];
-  if (
-    preloadedSurah &&
-    hasCompleteAyahSequence(preloadedSurah.ayahs, expectedAyahCount ?? preloadedSurah.numberOfAyahs)
-  ) {
-    return preloadedSurah;
-  }
-
-  const cachedSurah = dynamicSurahCache[surahNumber];
-  if (
-    cachedSurah &&
-    hasCompleteAyahSequence(cachedSurah.ayahs, expectedAyahCount ?? cachedSurah.numberOfAyahs)
-  ) {
-    return cachedSurah;
-  }
-
-  try {
-    // Fetch Quran text from reliable public Quran API
-    const response = await fetch(
-      `https://api.alquran.cloud/v1/surah/${surahNumber}/editions/quran-uthmani,ar.muyassar`,
-    );
-    if (response.ok) {
-      const data = await response.json();
-      if (data?.data && Array.isArray(data.data) && data.data.length >= 2) {
-        const textEdition = data.data[0];
-        const tafsirEdition = data.data[1];
-
-        if (
-          !Array.isArray(textEdition.ayahs) ||
-          !hasCompleteAyahSequence(
-            textEdition.ayahs,
-            expectedAyahCount ?? textEdition.numberOfAyahs,
-          )
-        ) {
-          throw new Error(`Incomplete ayah data returned for surah ${surahNumber}.`);
-        }
-
-        const ayahs: Ayah[] = (textEdition.ayahs as ApiAyah[]).map((item, idx: number) => {
-          const tafsirItem = tafsirEdition.ayahs[idx];
-          return {
-            numberInSurah: item.numberInSurah,
-            text: item.text,
-            juz: item.juz,
-            page: item.page,
-            tafsir: tafsirItem ? tafsirItem.text : undefined,
-          };
-        });
-
-        const surah: Surah = {
-          number: surahNumber,
-          name: meta ? meta.name : textEdition.name,
-          englishName: meta ? meta.englishName : textEdition.englishName,
-          revelationType:
-            meta?.revelationType || (textEdition.revelationType === 'Meccan' ? 'مكية' : 'مدنية'),
-          numberOfAyahs: textEdition.numberOfAyahs,
-          juzStart: meta ? meta.juzStart : textEdition.ayahs[0]?.juz || 1,
-          pageStart: meta ? meta.pageStart : textEdition.ayahs[0]?.page || 1,
-          ayahs,
-        };
-
-        dynamicSurahCache[surahNumber] = surah;
-        return surah;
-      }
-    }
-  } catch (err) {
-    console.warn('Could not fetch remote surah, fallback to basic mock', err);
-  }
-
-  throw new Error(
-    `Impossible de charger la sourate ${surahNumber} hors ligne. Veuillez réessayer plus tard.`,
-  );
+  return getHafsSurah(surahNumber);
 }
 
 export async function getAyahPageNumber(
@@ -1168,31 +1210,8 @@ export async function getAyahPageNumber(
     return pageNumber;
   }
 
-  const bundledSurah = PRELOADED_SURAHS[surahNumber];
-  if (bundledSurah && (surahNumber === 1 || (surahNumber >= 112 && surahNumber <= 114))) {
-    return bundledSurah.pageStart;
-  }
-
-  let pages = surahPageCache[surahNumber];
-  if (!pages) {
-    const response = await fetch(`https://api.alquran.cloud/v1/surah/${surahNumber}/quran-uthmani`);
-    if (!response.ok) {
-      throw new Error(
-        `تعذر تحميل بيانات صفحات سورة ${bundledSurah?.name || surahNumber} (${response.status}).`,
-      );
-    }
-
-    const payload = await response.json();
-    const ayahs = payload?.data?.ayahs;
-    if (!Array.isArray(ayahs)) {
-      throw new Error('استجابة بيانات صفحات السورة غير صالحة.');
-    }
-
-    pages = ayahs.map((ayah: { page?: number }) => ayah.page);
-    surahPageCache[surahNumber] = pages;
-  }
-
-  const pageNumber = pages[ayahNumber - 1];
+  const document = await loadHafsText();
+  const pageNumber = document.surahs[surahNumber - 1]?.pages[ayahNumber - 1];
   if (
     typeof pageNumber !== 'number' ||
     !Number.isInteger(pageNumber) ||
@@ -1244,57 +1263,22 @@ export async function getQuranPage(
     return pageAyahs;
   }
 
-  if (pageNumber === 1) {
-    const pageAyahs = PRELOADED_SURAHS[1].ayahs.map((ayah) => ({
-      surahNumber: 1,
-      surahName: PRELOADED_SURAHS[1].name,
-      numberInSurah: ayah.numberInSurah,
-      text: ayah.text,
-      juz: ayah.juz,
-    }));
-    quranPageCache[cacheKey] = pageAyahs;
-    return pageAyahs;
-  }
+  const document = await loadHafsText();
+  const pageAyahs: QuranPageAyah[] = [];
 
-  if (pageNumber === 604) {
-    const pageAyahs = [112, 113, 114].flatMap((surahNumber) =>
-      PRELOADED_SURAHS[surahNumber].ayahs.map((ayah) => ({
-        surahNumber,
-        surahName: PRELOADED_SURAHS[surahNumber].name,
-        numberInSurah: ayah.numberInSurah,
-        text: ayah.text,
-        juz: ayah.juz,
-      })),
-    );
-    quranPageCache[cacheKey] = pageAyahs;
-    return pageAyahs;
+  for (const entry of document.surahs) {
+    const meta = getSurahMetaForRiwaya('hafs', entry.number);
+    entry.pages.forEach((page, index) => {
+      if (page !== pageNumber) return;
+      pageAyahs.push({
+        surahNumber: entry.number,
+        surahName: meta.name,
+        numberInSurah: index + 1,
+        text: entry.ayahs[index],
+        juz: entry.juz[index],
+      });
+    });
   }
-
-  const response = await fetch(`https://api.alquran.cloud/v1/page/${pageNumber}/quran-uthmani`);
-  if (!response.ok) {
-    throw new Error(`تعذر تحميل صفحة المصحف رقم ${pageNumber} (${response.status}).`);
-  }
-
-  const payload = await response.json();
-  const ayahs = payload?.data?.ayahs;
-  if (!Array.isArray(ayahs)) {
-    throw new Error('استجابة صفحة المصحف غير صالحة.');
-  }
-
-  const pageAyahs: QuranPageAyah[] = ayahs.map(
-    (ayah: {
-      numberInSurah: number;
-      text: string;
-      juz: number;
-      surah: { number: number; name: string };
-    }) => ({
-      surahNumber: ayah.surah.number,
-      surahName: ayah.surah.name,
-      numberInSurah: ayah.numberInSurah,
-      text: ayah.text,
-      juz: ayah.juz,
-    }),
-  );
 
   if (pageAyahs.length === 0) {
     throw new Error(`لم تُعثر على آيات في صفحة المصحف رقم ${pageNumber}.`);

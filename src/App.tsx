@@ -11,22 +11,10 @@ import { Navbar } from './components/Navbar';
 import { LoginScreen } from './components/LoginScreen';
 import { HomeDashboard } from './components/HomeDashboard';
 import { Landing } from './components/Landing';
-import { TafsirModal } from './components/TafsirModal';
 import { RewardsModal } from './components/RewardsModal';
 
-const VoiceReciter = lazy(() =>
-  import('./components/VoiceReciter').then((module) => ({ default: module.VoiceReciter })),
-);
 const RevisionPlans = lazy(() =>
   import('./components/RevisionPlans').then((module) => ({ default: module.RevisionPlans })),
-);
-const SurahExplorer = lazy(() =>
-  import('./components/SurahExplorer').then((module) => ({ default: module.SurahExplorer })),
-);
-const CompetitionLeaderboard = lazy(() =>
-  import('./components/CompetitionLeaderboard').then((module) => ({
-    default: module.CompetitionLeaderboard,
-  })),
 );
 const StatsDashboard = lazy(() =>
   import('./components/StatsDashboard').then((module) => ({ default: module.StatsDashboard })),
@@ -40,12 +28,10 @@ const AudioPlayerBar = lazy(() =>
 
 import {
   Surah,
-  Ayah,
   Reciter,
   UserStats,
   VerseMastery,
   RevisionPlan,
-  QuranChallenge,
   AppTab,
   Riwaya,
 } from './types/quran';
@@ -58,9 +44,6 @@ import {
   getVerseMasteryMap,
   getVersesNeedingReinforcement,
   getRevisionPlans,
-  getChallenges,
-  upsertChallenge,             // ✅ جديد
-  recordChallengeResult,       // ✅ جديد
   retryProgressSync,
   setStorageUserId,
   stopProgressSync,
@@ -70,6 +53,9 @@ import {
   type ProgressSyncStatus,
 } from './services/storageService';
 import { scheduleDueReviewReminder } from './services/revisionReminderService';
+
+/** Progress saved on the device without an account is namespaced under this id. */
+const LOCAL_USER_ID = 'local-device';
 
 function getProgressSyncErrorMessage(error: unknown): string {
   console.error('[Sync] Full error:', error);
@@ -122,25 +108,20 @@ function getProgressSyncErrorMessage(error: unknown): string {
 export default function App() {
   const [showLanding, setShowLanding] = useState<boolean>(true);
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [userId, setUserId] = useState<string | null>(null);
-  const [isAuthReady, setIsAuthReady] = useState(false);
+  const [sessionUserId, setSessionUserId] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [showLogin, setShowLogin] = useState(false);
 
   useEffect(() => {
-    if (!supabase) {
-      setIsAuthReady(true);
-      return;
-    }
+    if (!supabase) return;
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      const authenticatedUserId = session?.user.id ?? null;
-      setStorageUserId(authenticatedUserId);
-      setUserId(authenticatedUserId);
+      setSessionUserId(session?.user.id ?? null);
       setUserEmail(session?.user.email ?? null);
       setAuthError(null);
-      setIsAuthReady(true);
+      if (session) setShowLogin(false);
     });
 
     return () => subscription.unsubscribe();
@@ -173,36 +154,21 @@ export default function App() {
     );
   }
 
-  if (!isAuthReady) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-jade-950 text-white" dir="rtl">
-        <div className="flex items-center gap-3 text-gold-300" role="status">
-          <span className="h-5 w-5 animate-spin rounded-full border-2 border-gold-400 border-t-transparent" />
-          جارٍ التحقق من تسجيل الدخول...
-        </div>
-      </main>
-    );
+  if (showLogin) {
+    return <LoginScreen authError={authError} onBack={() => setShowLogin(false)} />;
   }
 
-  if (!userEmail) {
-    return <LoginScreen authError={authError} onBackToLanding={() => setShowLanding(true)} />;
-  }
-
-  if (!userId) {
-    return (
-      <LoginScreen
-        authError="تعذر تحديد حساب المستخدم. سجّل الخروج ثم أعد تسجيل الدخول."
-        onBackToLanding={() => setShowLanding(true)}
-      />
-    );
-  }
+  const isCloud = Boolean(sessionUserId && supabase);
+  const userId = sessionUserId ?? LOCAL_USER_ID;
 
   return (
     <AuthenticatedApp
       key={userId}
       userId={userId}
       userEmail={userEmail}
+      isCloud={isCloud}
       onSignOut={handleSignOut}
+      onOpenLogin={() => setShowLogin(true)}
     />
   );
 }
@@ -218,17 +184,25 @@ function TabLoadingFallback() {
 
 interface AuthenticatedAppProps {
   userId: string;
-  userEmail: string;
+  userEmail: string | null;
+  isCloud: boolean;
   onSignOut: () => void;
+  onOpenLogin: () => void;
 }
 
-function AuthenticatedApp({ userId, userEmail, onSignOut }: AuthenticatedAppProps) {
-  const [syncStatus, setSyncStatus] = useState<ProgressSyncStatus>('syncing');
+function AuthenticatedApp({
+  userId,
+  userEmail,
+  isCloud,
+  onSignOut,
+  onOpenLogin,
+}: AuthenticatedAppProps) {
+  const [syncStatus, setSyncStatus] = useState<ProgressSyncStatus>(isCloud ? 'syncing' : 'local');
   const [syncErrorMessage, setSyncErrorMessage] = useState<string | null>(null);
   const [currentTab, setCurrentTab] = useState<AppTab>('home');
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number>(1);
   const [currentSurah, setCurrentSurah] = useState<Surah>(PRELOADED_SURAHS[1]);
-  const [initialAyahForReciter, setInitialAyahForReciter] = useState<number>(1);
+  const [initialAyahNumber, setInitialAyahNumber] = useState<number>(1);
 
   const [riwaya, setRiwaya] = useState<Riwaya>(getRiwaya);
 
@@ -245,10 +219,7 @@ function AuthenticatedApp({ userId, userEmail, onSignOut }: AuthenticatedAppProp
     getVersesNeedingReinforcement(getRiwaya()),
   );
   const [plans, setPlans] = useState<RevisionPlan[]>(getRevisionPlans());
-  const [challenges, setChallenges] = useState<QuranChallenge[]>(getChallenges());
-  const [activeChallenge, setActiveChallenge] = useState<QuranChallenge | null>(null); // ✅ جديد
 
-  const [activeTafsirAyah, setActiveTafsirAyah] = useState<Ayah | null>(null);
   const [isRewardsModalOpen, setIsRewardsModalOpen] = useState(false);
   const [isAudioPlayerOpen, setIsAudioPlayerOpen] = useState(false);
   const [audioAyahNumber, setAudioAyahNumber] = useState(1);
@@ -326,11 +297,22 @@ function AuthenticatedApp({ userId, userEmail, onSignOut }: AuthenticatedAppProp
     setVerseMasteryMap(getVerseMasteryMap(activeRiwaya));
     setForgottenVerses(getVersesNeedingReinforcement(activeRiwaya));
     setPlans(getRevisionPlans());
-    setChallenges(getChallenges());
   }, []);
 
   useEffect(() => {
     let isCurrentUser = true;
+
+    if (!isCloud) {
+      // No account: everything stays on the device and the app works offline.
+      setStorageUserId(userId);
+      setSyncStatus('local');
+      setSyncErrorMessage(null);
+      refreshAllState();
+      return () => {
+        isCurrentUser = false;
+      };
+    }
+
     void syncProgressFromCloud(userId, (status, error) => {
       if (isCurrentUser) {
         setSyncStatus(status);
@@ -345,7 +327,7 @@ function AuthenticatedApp({ userId, userEmail, onSignOut }: AuthenticatedAppProp
       isCurrentUser = false;
       stopProgressSync();
     };
-  }, [refreshAllState, userId]);
+  }, [isCloud, refreshAllState, userId]);
 
   useEffect(() => {
     void scheduleDueReviewReminder()
@@ -391,38 +373,14 @@ function AuthenticatedApp({ userId, userEmail, onSignOut }: AuthenticatedAppProp
 
   const handleStartPracticingVerse = (surahNum: number, ayahNum: number) => {
     setSelectedSurahNumber(surahNum);
-    setInitialAyahForReciter(ayahNum);
+    setInitialAyahNumber(ayahNum);
     setAudioAyahNumber(ayahNum);
-    setCurrentTab('recite');
+    setCurrentTab('memorize');
   };
 
-  // ✅ بدء تحدٍّ: يفتح VoiceReciter على تبويب "اختبار" مع النطاق الصحيح
-  const handleStartChallenge = (challenge: QuranChallenge) => {
-    setActiveChallenge(challenge);
-    setSelectedSurahNumber(challenge.surahNumber);
-    setInitialAyahForReciter(challenge.ayahStart);
-    setAudioAyahNumber(challenge.ayahStart);
-    setIsAudioPlayerOpen(false);
-    setCurrentTab('recite');
-  };
-
-  // ✅ استقبال نتيجة التحدي وحفظها
-  const handleChallengeResult = (score: number, perfectAyahs: number) => {
-    if (!activeChallenge) return;
-    recordChallengeResult(activeChallenge.id, { score, perfectAyahs });
-    setChallenges(getChallenges());
-  };
-
-  // ✅ إنشاء تحدي جديد
-  const handleCreateChallenge = (challenge: QuranChallenge) => {
-    upsertChallenge(challenge);
-    setChallenges(getChallenges());
-  };
-
-  const handlePlaySurahAudio = (surahNum: number) => {
+  const handleSelectSurahForAudio = (surahNum: number) => {
     setSelectedSurahNumber(surahNum);
     setAudioAyahNumber(1);
-    setIsAudioPlayerOpen(true);
   };
 
   const handleSelectTab = (tab: AppTab) => {
@@ -445,8 +403,6 @@ function AuthenticatedApp({ userId, userEmail, onSignOut }: AuthenticatedAppProp
     },
     [riwaya],
   );
-
-  const reciteActive = currentTab === 'recite';
 
   // Progress is stored per riwayah: switching must never surface the other
   // riwayah's verses in the dashboard or revision list.
@@ -477,6 +433,7 @@ function AuthenticatedApp({ userId, userEmail, onSignOut }: AuthenticatedAppProp
         <Navbar
           userEmail={userEmail}
           onSignOut={onSignOut}
+          onOpenLogin={onOpenLogin}
           currentTab={currentTab}
           onSelectTab={handleSelectTab}
           stats={stats}
@@ -494,97 +451,47 @@ function AuthenticatedApp({ userId, userEmail, onSignOut }: AuthenticatedAppProp
       </div>
 
       <Suspense fallback={<TabLoadingFallback />}>
-        {reciteActive ? (
-          <div className="flex-1 min-h-0 overflow-hidden max-w-7xl w-full mx-auto">
-            <VoiceReciter
-              surah={currentSurah}
-              initialAyahNumber={initialAyahForReciter}
-              selectedReciter={safeSelectedReciter}
-              riwaya={riwaya}
-              onOpenTafsir={(ayah) => setActiveTafsirAyah(ayah)}
-              onStatsUpdate={refreshAllState}
-              onSelectSurahChange={(num, ayahNum = 1) => {
-                setSelectedSurahNumber(num);
-                setInitialAyahForReciter(ayahNum);
-                setActiveChallenge(null);                 // ✅ تغيير السورة يدويًا يلغي التحدي
-              }}
-              allSurahsList={surahsForRiwaya}
-              embedded
-              onClose={() => {
-                setCurrentTab('home');
-                setActiveChallenge(null);                 // ✅ إغلاق التحدي
-                setChallenges(getChallenges());           // ✅ تحديث احتياطي
-              }}
-              activeChallenge={activeChallenge}           // ✅ جديد
-              onChallengeResult={handleChallengeResult}   // ✅ جديد
+        <main
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 w-full"
+          style={{ paddingBottom: 'calc(var(--audio-player-offset, 0px) + 2rem)' }}
+        >
+          {currentTab === 'home' && (
+            <HomeDashboard
+              stats={stats}
+              verseMasteryMap={verseMasteryMap}
+              forgottenVersesCount={forgottenVerses.length}
+              onOpenMemorization={() => setCurrentTab('memorize')}
+              onResumeVerse={handleStartPracticingVerse}
+              onOpenReview={() => setCurrentTab('revision')}
+              onOpenStats={() => setCurrentTab('stats')}
             />
-          </div>
-        ) : (
-          <main
-            className="flex-1 min-h-0 overflow-y-auto overscroll-contain max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 w-full"
-            style={{ paddingBottom: 'calc(var(--audio-player-offset, 0px) + 2rem)' }}
-          >
-            {currentTab === 'home' && (
-              <HomeDashboard
-                stats={stats}
-                verseMasteryMap={verseMasteryMap}
-                forgottenVersesCount={forgottenVerses.length}
-                onStartSession={() => setCurrentTab('recite')}
-                onOpenMemorization={() => setCurrentTab('memorize')}
-                onResumeVerse={handleStartPracticingVerse}
-                onOpenReview={() => setCurrentTab('revision')}
-                onOpenStats={() => setCurrentTab('stats')}
-              />
-            )}
+          )}
 
-            {currentTab === 'memorize' && (
-              <MemorizationMode
-                allSurahs={surahsForRiwaya}
-                selectedReciter={safeSelectedReciter}
-                onSelectReciter={setSelectedReciter}
-                riwaya={riwaya}
-              />
-            )}
+          {currentTab === 'memorize' && (
+            <MemorizationMode
+              allSurahs={surahsForRiwaya}
+              selectedReciter={safeSelectedReciter}
+              onSelectReciter={setSelectedReciter}
+              riwaya={riwaya}
+              initialSurahNumber={selectedSurahNumber}
+              initialAyahNumber={initialAyahNumber}
+            />
+          )}
 
-            {currentTab === 'revision' && (
-              <RevisionPlans
-                plans={plans}
-                forgottenVerses={forgottenVerses}
-                riwaya={riwaya}
-                onStartPracticingVerse={handleStartPracticingVerse}
-                onRefreshPlans={refreshAllState}
-              />
-            )}
+          {currentTab === 'revision' && (
+            <RevisionPlans
+              plans={plans}
+              forgottenVerses={forgottenVerses}
+              riwaya={riwaya}
+              onStartPracticingVerse={handleStartPracticingVerse}
+              onRefreshPlans={refreshAllState}
+            />
+          )}
 
-            {currentTab === 'explorer' && (
-              <SurahExplorer
-                onSelectSurahForRecitation={(num) => {
-                  setSelectedSurahNumber(num);
-                  setInitialAyahForReciter(1);
-                  setCurrentTab('recite');
-                }}
-                onPlaySurahAudio={handlePlaySurahAudio}
-                onOpenTafsir={(ayah) => setActiveTafsirAyah(ayah)}
-                completedSurahs={stats.completedSurahs}
-                riwaya={riwaya}
-              />
-            )}
-
-            {currentTab === 'competition' && (
-              <CompetitionLeaderboard
-                challenges={challenges}
-                surahs={surahsForRiwaya}
-                riwaya={riwaya}
-                onStartChallenge={handleStartChallenge}
-                onCreateChallenge={handleCreateChallenge}
-              />
-            )}
-
-            {currentTab === 'stats' && (
-              <StatsDashboard stats={stats} verseMasteryMap={verseMasteryMap} />
-            )}
-          </main>
-        )}
+          {currentTab === 'stats' && (
+            <StatsDashboard stats={stats} verseMasteryMap={verseMasteryMap} />
+          )}
+        </main>
       </Suspense>
 
       <Suspense fallback={null}>
@@ -598,21 +505,11 @@ function AuthenticatedApp({ userId, userEmail, onSignOut }: AuthenticatedAppProp
             onAyahChange={(newAyah) => setAudioAyahNumber(newAyah)}
             isOpen={isAudioPlayerOpen}
             riwaya={riwaya}
+            allSurahs={surahsForRiwaya}
+            onSelectSurah={handleSelectSurahForAudio}
           />
         </div>
       </Suspense>
-
-      {activeTafsirAyah && (
-        <TafsirModal
-          ayah={activeTafsirAyah}
-          surahName={currentSurah.name}
-          onClose={() => setActiveTafsirAyah(null)}
-          onPlayAudio={() => {
-            setAudioAyahNumber(activeTafsirAyah.numberInSurah);
-            setIsAudioPlayerOpen(true);
-          }}
-        />
-      )}
 
       {isRewardsModalOpen && (
         <RewardsModal stats={stats} onClose={() => setIsRewardsModalOpen(false)} />
