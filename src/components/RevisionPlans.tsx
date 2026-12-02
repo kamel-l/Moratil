@@ -425,33 +425,33 @@ export const RevisionPlans: React.FC<RevisionPlansProps> = ({
   return (
     <div className="mx-auto max-w-6xl space-y-8 pb-16" dir="rtl">
       {/* ═══════════ لوحة Hero ═══════════ */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-950 p-6 text-white shadow-lg sm:p-8">
+      <section className="bg-brand-gradient relative overflow-hidden rounded-3xl border border-gold-300/70 p-6 text-stone-800 shadow-[0_30px_60px_-40px_rgba(80,55,20,0.5)] sm:p-8">
         <div
-          className="pointer-events-none absolute -left-16 -top-16 h-56 w-56 rounded-full bg-amber-400/10 blur-3xl"
+          className="pointer-events-none absolute -left-16 -top-16 h-56 w-56 rounded-full bg-gold-400/15 blur-3xl"
           aria-hidden="true"
         />
         <div
-          className="pointer-events-none absolute -bottom-16 -right-16 h-56 w-56 rounded-full bg-emerald-400/10 blur-3xl"
+          className="pointer-events-none absolute -bottom-16 -right-16 h-56 w-56 rounded-full bg-jade-400/10 blur-3xl"
           aria-hidden="true"
         />
 
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-xl space-y-3">
-            <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/20 px-3 py-1 text-xs font-semibold text-amber-300">
+            <div className="inline-flex items-center gap-2 rounded-full border border-gold-300 bg-white/70 px-3 py-1 text-xs font-semibold text-gold-800">
               <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
               <span>رحلة الحفظ</span>
             </div>
-            <h1 className="font-serif text-2xl font-bold tracking-tight sm:text-3xl">
+            <h1 className="font-serif text-2xl font-bold tracking-tight text-jade-950 sm:text-3xl">
               خطط المراجعة وتثبيت الحفظ
             </h1>
-            <p className="text-xs leading-relaxed text-emerald-100/90 sm:text-sm">
+            <p className="text-xs leading-relaxed text-stone-600 sm:text-sm">
               مسارٌ متكامل يعتني بما حفظت، ويلتفت إلى ما كاد يتفلّت، بخطوات يومية واضحة.
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <button
                 type="button"
                 onClick={handleResetRevision}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/90 backdrop-blur-sm transition-colors hover:bg-white/20"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition-colors hover:border-gold-400 hover:bg-gold-50"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 تصفير المراجعة
@@ -467,39 +467,39 @@ export const RevisionPlans: React.FC<RevisionPlansProps> = ({
               tone="light"
               ariaLabel={`متوسط التقدم في الخطط ${aggregate.avgPercent}%`}
             >
-              <span className="text-3xl font-bold text-white">{aggregate.avgPercent}%</span>
-              <span className="text-[10px] text-emerald-200">متوسط التقدم</span>
+              <span className="text-3xl font-bold text-gold-800">{aggregate.avgPercent}%</span>
+              <span className="text-[10px] text-stone-500">متوسط التقدم</span>
             </ProgressRing>
           </div>
         </div>
 
         <div className="relative mt-6 grid grid-cols-3 gap-3">
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
-            <div className="flex items-center gap-1.5 text-[11px] text-emerald-200">
+          <div className="rounded-2xl border border-gold-300/60 bg-white/60 p-3 backdrop-blur-sm">
+            <div className="flex items-center gap-1.5 text-[11px] text-stone-500">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               خطط نشطة
             </div>
-            <p className="mt-1 text-2xl font-bold text-white">
+            <p className="mt-1 text-2xl font-bold text-jade-950">
               {aggregate.activeCount.toLocaleString('ar-EG')}
             </p>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
-            <div className="flex items-center gap-1.5 text-[11px] text-emerald-200">
+          <div className="rounded-2xl border border-gold-300/60 bg-white/60 p-3 backdrop-blur-sm">
+            <div className="flex items-center gap-1.5 text-[11px] text-stone-500">
               <CheckCircle className="h-3.5 w-3.5" aria-hidden="true" />
               مكتملة
             </div>
-            <p className="mt-1 text-2xl font-bold text-white">
+            <p className="mt-1 text-2xl font-bold text-jade-950">
               {aggregate.completedCount.toLocaleString('ar-EG')}
             </p>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
-            <div className="flex items-center gap-1.5 text-[11px] text-emerald-200">
+          <div className="rounded-2xl border border-gold-300/60 bg-white/60 p-3 backdrop-blur-sm">
+            <div className="flex items-center gap-1.5 text-[11px] text-stone-500">
               <Target className="h-3.5 w-3.5" aria-hidden="true" />
               هدف اليوم
             </div>
-            <p className="mt-1 text-2xl font-bold text-white">
+            <p className="mt-1 text-2xl font-bold text-jade-950">
               {aggregate.todayTarget.toLocaleString('ar-EG')}
-              <span className="mr-1 text-[10px] font-normal text-emerald-200">آية</span>
+              <span className="mr-1 text-[10px] font-normal text-stone-500">آية</span>
             </p>
           </div>
         </div>
@@ -558,14 +558,14 @@ export const RevisionPlans: React.FC<RevisionPlansProps> = ({
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-amber-600" aria-hidden="true" />
-            <h2 className="font-bold text-white">آيات تحتاج إلى تثبيت</h2>
+            <h2 className="font-bold text-jade-950">آيات تحتاج إلى تثبيت</h2>
           </div>
           <Badge tone="amber">{forgottenVerses.length} آية</Badge>
         </header>
 
         {surahTextError && (
           <p
-            className="rounded-xl border border-rose-300/30 bg-rose-500/10 px-4 py-3 text-xs leading-6 text-rose-100"
+            className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs leading-6 text-rose-700"
             role="alert"
           >
             تعذر عرض نصوص الآيات: {surahTextError}
@@ -585,21 +585,21 @@ export const RevisionPlans: React.FC<RevisionPlansProps> = ({
             {forgottenBySurah.map(({ surahNumber, verses }) => (
               <article
                 key={surahNumber}
-                className="overflow-hidden rounded-2xl border border-gold-300/70 bg-jade-950 shadow-lg shadow-black/10 transition-shadow hover:shadow-xl"
+                className="overflow-hidden rounded-2xl border border-gold-300 bg-white shadow-xs transition-shadow hover:shadow-md"
               >
-                <header className="flex items-center justify-between gap-3 border-b border-gold-300/20 bg-gradient-to-l from-jade-800 to-jade-900 px-4 py-3">
+                <header className="flex items-center justify-between gap-3 border-b border-gold-200 bg-gradient-to-l from-gold-100 to-gold-50 px-4 py-3">
                   <div className="flex items-center gap-2">
                     <span
-                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-gold-300/30 bg-gold-400/10 text-xs font-bold text-gold-200"
+                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-gold-300 bg-gold-100 text-xs font-bold text-gold-800"
                       aria-hidden="true"
                     >
                       {verses.length.toLocaleString('ar-EG')}
                     </span>
-                    <h3 className="text-sm font-bold text-white">
+                    <h3 className="text-sm font-bold text-jade-950">
                       سورة {getSurahName(surahNumber)}
                     </h3>
                   </div>
-                  <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] font-semibold text-jade-100">
+                  <span className="rounded-full border border-gold-200 bg-gold-50 px-2.5 py-1 text-[10px] font-semibold text-gold-800">
                     {verses.length === 1
                       ? 'آية واحدة للتثبيت'
                       : `${verses.length.toLocaleString('ar-EG')} آيات للتثبيت`}
@@ -690,7 +690,7 @@ export const RevisionPlans: React.FC<RevisionPlansProps> = ({
                   })}
                 </ul>
 
-                <footer className="border-t border-gold-300/15 px-4 py-2 text-[10px] text-jade-100/60">
+                <footer className="border-t border-gold-200 px-4 py-2 text-[10px] text-stone-500">
                   قد يكون الاختلاف من التعرّف الصوتي لا من التلاوة.
                 </footer>
               </article>
@@ -703,11 +703,11 @@ export const RevisionPlans: React.FC<RevisionPlansProps> = ({
       <section className="space-y-4">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="flex items-center gap-2 font-bold text-white">
-              <CalendarClock className="h-5 w-5 text-gold-300" aria-hidden="true" />
+            <h2 className="flex items-center gap-2 font-bold text-jade-950">
+              <CalendarClock className="h-5 w-5 text-gold-600" aria-hidden="true" />
               محطات المسار
             </h2>
-            <p className="mt-0.5 text-xs text-jade-100/70">
+            <p className="mt-0.5 text-xs text-stone-500">
               كل بطاقة محطة على رحلتك — تابع التقدم، اختر سورة، وأكمل وردك اليومي.
             </p>
           </div>

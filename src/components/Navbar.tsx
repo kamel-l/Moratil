@@ -59,12 +59,12 @@ function ForgottenChip({ count, onClick }: { count: number; onClick: () => void 
     <button
       type="button"
       onClick={onClick}
-      className="group flex shrink-0 items-center gap-1 rounded-xl border border-amber-400/30 bg-amber-500/15 px-1.5 py-1.5 text-xs font-medium text-amber-200 transition-all hover:border-amber-400/60 hover:bg-amber-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400 sm:gap-1.5 sm:px-2.5 cursor-pointer"
+      className="group flex shrink-0 items-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-1.5 py-1.5 text-xs font-medium text-amber-800 transition-all hover:border-amber-400 hover:bg-amber-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400 sm:gap-1.5 sm:px-2.5 cursor-pointer"
       title="تنبيه: آيات تحتاج لمراجعة وتثبيت"
     >
-      <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300 transition-transform group-hover:scale-110" />
+      <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 transition-transform group-hover:scale-110" />
       <span className="hidden md:inline">آيات تحتاج تثبيت:</span>
-      <span className="rounded-full border border-amber-400/40 bg-amber-500/30 px-1.5 py-0.5 text-[11px] font-bold text-amber-100">
+      <span className="rounded-full border border-amber-300 bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-900">
         {count.toLocaleString('ar-EG')}
       </span>
     </button>
@@ -74,12 +74,12 @@ function ForgottenChip({ count, onClick }: { count: number; onClick: () => void 
 function StreakChip({ days }: { days: number }) {
   return (
     <div
-      className="flex shrink-0 items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-2 py-1.5 text-xs font-semibold text-white sm:gap-1.5 sm:px-3"
+      className="flex shrink-0 items-center gap-1 rounded-xl border border-stone-200 bg-white px-2 py-1.5 text-xs font-semibold text-stone-800 sm:gap-1.5 sm:px-3"
       title="أيام الالتزام المتتالية بالحفظ والمراجعة"
     >
-      <Flame className="h-4 w-4 shrink-0 fill-amber-400 text-amber-400" />
+      <Flame className="h-4 w-4 shrink-0 fill-amber-500 text-amber-500" />
       <span>{days.toLocaleString('ar-EG')}</span>
-      <span className="hidden font-normal text-jade-100/60 sm:inline">أيام</span>
+      <span className="hidden font-normal text-stone-500 sm:inline">أيام</span>
     </div>
   );
 }
@@ -89,12 +89,12 @@ function PointsChip({ points, onClick }: { points: number; onClick: () => void }
     <button
       type="button"
       onClick={onClick}
-      className="flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-gold-400/30 bg-gold-400/10 px-2 py-1.5 text-xs font-semibold text-gold-200 transition-colors hover:border-gold-400/60 hover:bg-gold-400/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400 sm:gap-1.5 sm:px-3"
+      className="flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-gold-300 bg-gold-50 px-2 py-1.5 text-xs font-semibold text-gold-800 transition-colors hover:border-gold-400 hover:bg-gold-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400 sm:gap-1.5 sm:px-3"
       title="رصيد الحسنات ونقاط الإتقان - انقر لعرض الأوسمة"
     >
-      <Sparkles className="h-4 w-4 shrink-0 text-gold-300" />
+      <Sparkles className="h-4 w-4 shrink-0 text-gold-600" />
       <span>{points.toLocaleString('ar-EG')}</span>
-      <span className="hidden font-normal text-gold-200/80 sm:inline">حسنة</span>
+      <span className="hidden font-normal text-gold-700/80 sm:inline">حسنة</span>
     </button>
   );
 }
@@ -139,8 +139,8 @@ export const Navbar: React.FC<NavbarProps> = ({
       className={cn(
         'flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400',
         syncStatus === 'error'
-          ? 'cursor-pointer border-rose-500/40 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25'
-          : 'border-white/10 bg-white/5 text-jade-100/70',
+          ? 'cursor-pointer border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100'
+          : 'border-stone-200 bg-white text-stone-600',
       )}
     >
       <SyncIcon
@@ -151,7 +151,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   );
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-jade-950/85 shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-xl text-white">
+    <header className="sticky top-0 z-40 border-b border-stone-200 bg-parchment-50/85 shadow-[0_8px_24px_-18px_rgba(90,62,24,0.5)] backdrop-blur-xl text-stone-800">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* الصف الأول: اسم التطبيق ومبدّل الرواية دائمًا ظاهران على كل الشاشات */}
         <div className="flex h-16 items-center justify-between gap-2 sm:h-20 sm:gap-4">
@@ -166,14 +166,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-display text-base font-bold tracking-tight text-white sm:text-xl">
+                <span className="font-display text-base font-bold tracking-tight text-jade-950 sm:text-xl">
                   مُرتِّل
                 </span>
-                <span className="hidden rounded-full border border-gold-400/30 bg-white/5 px-2.5 py-0.5 text-[11px] font-semibold text-gold-200 sm:inline-flex">
+                <span className="hidden rounded-full border border-gold-300 bg-gold-50 px-2.5 py-0.5 text-[11px] font-semibold text-gold-800 sm:inline-flex">
                   القرآن الذكي
                 </span>
               </div>
-              <p className="hidden text-[11px] text-jade-100/60 sm:block">
+              <p className="hidden text-[11px] text-stone-500 sm:block">
                 تحفيظ ومراجعة القرآن الكريم بالتصحيح الصوتي اللحظي
               </p>
             </div>
@@ -190,7 +190,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {/* مبدّل الرواية — يبقى دائمًا في الصف الأول */}
             <div
-              className="flex shrink-0 items-center rounded-xl border border-white/10 bg-white/5 p-0.5"
+              className="flex shrink-0 items-center rounded-xl border border-stone-200 bg-white p-0.5"
               title="اختيار الرواية: حفص عن عاصم أو ورش عن نافع"
               role="group"
               aria-label="اختيار الرواية"
@@ -203,7 +203,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   'rounded-lg px-1.5 py-1 text-[11px] font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-gold-400 cursor-pointer sm:px-2 sm:text-xs',
                   riwaya === 'hafs'
                     ? 'bg-gold-400 text-jade-950 shadow-xs'
-                    : 'text-jade-100/60 hover:text-white',
+                    : 'text-stone-500 hover:text-stone-900',
                 )}
               >
                 حفص
@@ -216,7 +216,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   'rounded-lg px-1.5 py-1 text-[11px] font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-gold-400 cursor-pointer sm:px-2 sm:text-xs',
                   riwaya === 'warsh'
                     ? 'bg-gold-400 text-jade-950 shadow-xs'
-                    : 'text-jade-100/60 hover:text-white',
+                    : 'text-stone-500 hover:text-stone-900',
                 )}
               >
                 ورش
@@ -230,7 +230,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 'flex shrink-0 items-center gap-1 rounded-xl border p-1.5 text-xs font-medium transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400 sm:p-2 cursor-pointer',
                 isAudioPlaying
                   ? 'border-gold-400 bg-gold-400 text-jade-950 font-bold shadow-sm'
-                  : 'border-white/10 bg-white/5 text-jade-100 hover:border-gold-400/40 hover:bg-white/10',
+                  : 'border-stone-200 bg-white text-stone-600 hover:border-gold-400 hover:bg-gold-50',
               )}
               title="مشغل تلاوات القراء"
               aria-pressed={isAudioPlaying}
@@ -243,7 +243,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={onSignOut}
-                className="flex shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2 py-1.5 text-xs font-medium text-jade-100/70 transition hover:border-red-500/40 hover:bg-red-500/15 hover:text-red-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400 cursor-pointer"
+                className="flex shrink-0 items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-2 py-1.5 text-xs font-medium text-stone-600 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-400 cursor-pointer"
                 title={`تسجيل الخروج من ${userEmail}`}
                 aria-label="تسجيل الخروج"
               >
@@ -254,7 +254,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={onOpenLogin}
-                className="flex shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2 py-1.5 text-xs font-medium text-jade-100/70 transition hover:border-gold-400/40 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400 cursor-pointer"
+                className="flex shrink-0 items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-2 py-1.5 text-xs font-medium text-stone-600 transition hover:border-gold-400 hover:bg-gold-50 hover:text-gold-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400 cursor-pointer"
                 title="تسجيل الدخول لمزامنة تقدمك بين أجهزتك"
                 aria-label="تسجيل الدخول"
               >
@@ -266,7 +266,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* الصف الثاني: الإحصائيات على الهاتف فقط، حتى لا يُقصّ اسم التطبيق أو مبدّل الرواية */}
-        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto border-t border-white/10 py-2 md:hidden">
+        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto border-t border-stone-200 py-2 md:hidden">
           {syncChip}
           <ForgottenChip count={forgottenVersesCount} onClick={onOpenForgottenVerses} />
           <StreakChip days={stats.streakDays} />
@@ -275,7 +275,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         <nav
           aria-label="التنقل الرئيسي"
-          className="no-scrollbar flex snap-x snap-mandatory items-center gap-1 overflow-x-auto border-t border-white/10 py-2"
+          className="no-scrollbar flex snap-x snap-mandatory items-center gap-1 overflow-x-auto border-t border-stone-200 py-2"
         >
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -290,10 +290,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   'relative flex shrink-0 snap-start items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2.5 text-xs font-semibold transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400 sm:px-4 sm:text-sm cursor-pointer',
                   isActive
                     ? 'bg-gold-400 text-jade-950 font-bold shadow-sm shadow-gold-500/20 after:absolute after:bottom-1 after:left-1/2 after:h-0.5 after:w-5 after:-translate-x-1/2 after:rounded-full after:bg-jade-950'
-                    : 'text-jade-100/75 hover:bg-white/10 hover:text-white',
+                    : 'text-stone-600 hover:bg-gold-50 hover:text-gold-800',
                 )}
               >
-                <Icon className={cn('h-4 w-4 shrink-0', isActive ? 'text-jade-950' : 'text-jade-200/70')} />
+                <Icon className={cn('h-4 w-4 shrink-0', isActive ? 'text-jade-950' : 'text-stone-400')} />
                 <span>{item.label}</span>
               </button>
             );

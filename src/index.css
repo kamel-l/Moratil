@@ -1,23 +1,29 @@
 @import 'tailwindcss';
 
 /*
-  Thème « Émeraude & Or mystique »
-  - Émeraude profond : couleur de marque (sérénité, sacré)
-  - Or : accents premium (récompenses, éléments sacrés)
-  - Fond crème : lisibilité longue durée sur texte arabe
+  ثيم «الرَّق الفاتح» — ورقٌ حقيقي
+  - رقٌّ فاتح دافئ للخلفيات والأسطح (paper / parchment)
+  - حبرٌ دافئ داكن للنصوص (حبر يشميّ)
+  - ذهبٌ زخرفي ويشمٌ أخضر للأسفار والعناوين
 */
 @theme {
+  /* أسطح الرَّق — درجات الورق الدافئة */
+  --color-parchment-50: #fffdf7;
+  --color-parchment-100: #faf4e6;
+  --color-parchment-200: #f3e8d1;
+  --color-parchment-300: #e8d9b8;
+
   /* Palette Or */
-  --color-gold-50: #fdfaef;
-  --color-gold-100: #faf1d4;
-  --color-gold-200: #f4e1a4;
-  --color-gold-300: #eccb6c;
-  --color-gold-400: #e0b544;
-  --color-gold-500: #cfa12f;
-  --color-gold-600: #b3821f;
-  --color-gold-700: #8f631c;
-  --color-gold-800: #764f1d;
-  --color-gold-900: #65421d;
+  --color-gold-50: #fdfaf0;
+  --color-gold-100: #f9f0d8;
+  --color-gold-200: #f0e0ac;
+  --color-gold-300: #e3c878;
+  --color-gold-400: #d0a844;
+  --color-gold-500: #b7882a;
+  --color-gold-600: #986c1e;
+  --color-gold-700: #7a541a;
+  --color-gold-800: #634218;
+  --color-gold-900: #513616;
 
   /* Efflorescence : émeraude profond « nuit sacrée » */
   --color-jade-50: #eefbf5;
@@ -32,11 +38,11 @@
   --color-jade-900: #093f32;
   --color-jade-950: #04231d;
 
-  /* Brand the shared light surfaces used throughout the app. */
-  --color-white: var(--color-gold-50);
-  --color-stone-50: var(--color-jade-50);
-  --color-stone-100: var(--color-jade-100);
-  --color-stone-200: var(--color-jade-200);
+  /* نربط الأسطح الفاتحة المشتركة بألوان الرَّق الدافئة. */
+  --color-white: var(--color-parchment-50);
+  --color-stone-50: var(--color-parchment-100);
+  --color-stone-100: var(--color-parchment-200);
+  --color-stone-200: var(--color-parchment-300);
 
   /* Keep existing utility classes on the app's jade-and-gold brand palette. */
   --color-emerald-50: var(--color-jade-50);
@@ -156,12 +162,15 @@
   font-family: 'Reem Kufi', 'Amiri', serif;
 }
 
-/* Islamic arabesque subtle pattern backgrounds */
+/* زخرفة إسلامية خفيفة على رقٍّ فاتح */
 .bg-islamic-pattern {
-  background-color: var(--color-jade-950);
+  background-color: var(--color-parchment-100);
   background-image:
-    radial-gradient(var(--color-jade-500) 0.75px, transparent 0.75px),
-    radial-gradient(var(--color-jade-600) 0.75px, var(--color-jade-950) 0.75px);
+    radial-gradient(color-mix(in srgb, var(--color-gold-600) 16%, transparent) 0.75px, transparent 0.75px),
+    radial-gradient(
+      color-mix(in srgb, var(--color-gold-500) 12%, transparent) 0.75px,
+      color-mix(in srgb, var(--color-parchment-300) 35%, transparent) 0.75px
+    );
   background-size: 30px 30px;
   background-position:
     0 0,
@@ -170,30 +179,35 @@
 
 .bg-pattern-subtle {
   background-image: radial-gradient(
-    color-mix(in srgb, var(--color-jade-500) 8%, transparent) 1px,
+    color-mix(in srgb, var(--color-gold-700) 10%, transparent) 1px,
     transparent 1px
   );
   background-size: 24px 24px;
 }
 
-/* Dégradé émeraude profond → or : signature visuelle de la marque */
+/* تدرّج الرَّق الدافئ: توقيع بصري للثيم الفاتح */
 .bg-brand-gradient {
-  background-image: linear-gradient(135deg, #04231d 0%, #0b5340 45%, #0d6a4e 100%);
+  background-color: var(--color-parchment-100);
+  background-image:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--color-gold-300) 55%, transparent), transparent 55%),
+    radial-gradient(120% 140% at 0% 100%, color-mix(in srgb, var(--color-jade-300) 32%, transparent), transparent 55%),
+    linear-gradient(135deg, #fdf8ec 0%, #f6ead1 55%, #f0e0bd 100%);
 }
 
 .text-gold-gradient {
-  background-image: linear-gradient(120deg, #f4e1a4 0%, #e0b544 45%, #cfa12f 100%);
+  background-image: linear-gradient(120deg, #c48f24 0%, #9a6b1b 45%, #6f4a14 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
-/* Verre dépoli pour panneaux flottants (dark glassmorphism) */
+/* ورق مصقول شبه شفاف للبطاقات العائمة (light glassmorphism) */
 .glass-panel {
-  background-color: rgba(255, 255, 255, 0.06);
+  background-color: color-mix(in srgb, var(--color-parchment-50) 78%, transparent);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid color-mix(in srgb, var(--color-gold-600) 22%, transparent);
+  box-shadow: 0 22px 50px -34px rgba(80, 55, 20, 0.45);
 }
 
 /* Contexte 3D pour les cartes à inclinaison */
@@ -298,28 +312,28 @@
     color-mix(in srgb, var(--color-gold-400) 10%, transparent) 42%,
     color-mix(in srgb, var(--color-jade-500) 40%, transparent)
   );
-  box-shadow: 0 30px 70px -24px rgba(0, 0, 0, 0.8);
+  box-shadow: 0 26px 55px -28px rgba(90, 62, 24, 0.45);
 }
 
 .mushaf-page-inner {
   position: relative;
   border-radius: 1.15rem;
-  background-color: var(--color-jade-950);
+  background-color: var(--color-parchment-100);
   background-image:
     radial-gradient(
       circle at 50% -10%,
-      color-mix(in srgb, var(--color-gold-400) 8%, transparent),
+      color-mix(in srgb, var(--color-gold-400) 12%, transparent),
       transparent 55%
     ),
     radial-gradient(
-      color-mix(in srgb, var(--color-jade-500) 5%, transparent) 1px,
+      color-mix(in srgb, var(--color-gold-600) 7%, transparent) 1px,
       transparent 1px
     );
   background-size:
     auto,
     24px 24px;
   padding: 2rem 1.5rem 1.25rem;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-gold-400) 20%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-gold-500) 35%, transparent);
 }
 
 /* شريط اسم السورة داخل الصفحة */
@@ -338,7 +352,7 @@
     color-mix(in srgb, var(--color-gold-400) 18%, transparent),
     color-mix(in srgb, var(--color-gold-400) 4%, transparent)
   );
-  color: var(--color-gold-200);
+  color: var(--color-gold-800);
   font-family: 'Reem Kufi', 'Amiri', serif;
   font-weight: 700;
 }
@@ -354,7 +368,7 @@
 /* البسملة أعلى السورة */
 .mushaf-bismillah {
   text-align: center;
-  color: var(--color-gold-300);
+  color: var(--color-gold-700);
   margin-bottom: 1.5rem;
   font-size: clamp(1.15rem, 3.5vw, 1.5rem);
   line-height: 2;
@@ -364,7 +378,7 @@
 .mushaf-text {
   text-align: justify;
   text-align-last: center;
-  color: #f5efe1;
+  color: #3a3226;
   font-size: clamp(1.35rem, 4.5vw, 1.9rem);
   line-height: 2.5;
   word-spacing: 0.06em;
@@ -385,7 +399,7 @@
     color-mix(in srgb, var(--color-gold-400) 28%, transparent),
     color-mix(in srgb, var(--color-gold-400) 4%, transparent)
   );
-  color: var(--color-gold-200);
+  color: var(--color-gold-800);
   font-family: 'Reem Kufi', 'Amiri', serif;
   font-size: 0.8rem;
   font-weight: 700;
@@ -413,7 +427,7 @@ button.mushaf-ayah-num:hover {
   justify-content: center;
   gap: 0.35rem;
   margin-top: 1.5rem;
-  color: var(--color-gold-300);
+  color: var(--color-gold-700);
   font-family: 'Reem Kufi', 'Amiri', serif;
   font-size: 0.95rem;
 }

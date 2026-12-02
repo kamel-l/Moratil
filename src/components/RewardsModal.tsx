@@ -27,21 +27,21 @@ export const RewardsModal: React.FC<RewardsModalProps> = ({ stats, onClose }) =>
       }
     >
       <div className="space-y-6">
-        <div className="flex flex-col items-center justify-between gap-4 rounded-2xl bg-gradient-to-r from-emerald-800 to-teal-800 p-6 text-white shadow-sm sm:flex-row">
+        <div className="bg-brand-gradient flex flex-col items-center justify-between gap-4 rounded-2xl border border-gold-300/70 p-6 text-stone-800 shadow-[0_22px_50px_-34px_rgba(80,55,20,0.45)] sm:flex-row">
           <div className="space-y-1 text-center sm:text-right">
-            <span className="text-xs font-medium text-amber-300">الرتبة القرآنية الحالية</span>
-            <h3 className="font-serif text-2xl font-bold">{stats.level}</h3>
-            <p className="text-xs text-emerald-100">
+            <span className="text-xs font-medium text-gold-700">الرتبة القرآنية الحالية</span>
+            <h3 className="font-serif text-2xl font-bold text-jade-950">{stats.level}</h3>
+            <p className="text-xs text-stone-600">
               واصل الحفظ والمراجعة للارتقاء إلى رتبة «فارس الحُفّاظ»
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/20 bg-white/10 px-6 py-4 text-center backdrop-blur-md">
-            <span className="block text-[11px] text-emerald-100">رصيد الحسنات والنقاط</span>
-            <div className="mt-0.5 text-2xl font-bold text-amber-300">
+          <div className="rounded-2xl border border-gold-300 bg-white/70 px-6 py-4 text-center backdrop-blur-md">
+            <span className="block text-[11px] text-stone-600">رصيد الحسنات والنقاط</span>
+            <div className="mt-0.5 text-2xl font-bold text-gold-700">
               {stats.points.toLocaleString('ar-EG')}
             </div>
-            <span className="text-[10px] text-emerald-200">10 حسنات لكل حرف تم تلاوته</span>
+            <span className="text-[10px] text-stone-500">10 حسنات لكل حرف تم تلاوته</span>
           </div>
         </div>
 

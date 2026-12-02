@@ -175,7 +175,7 @@ export default function App() {
 
 function TabLoadingFallback() {
   return (
-    <div className="flex flex-1 min-h-0 items-center justify-center gap-3 text-gold-300" role="status">
+    <div className="flex flex-1 min-h-0 items-center justify-center gap-3 text-gold-700" role="status">
       <span className="h-5 w-5 animate-spin rounded-full border-2 border-gold-400 border-t-transparent" />
       جارٍ تحميل الصفحة...
     </div>
@@ -425,7 +425,7 @@ function AuthenticatedApp({
   return (
     <div
       dir="rtl"
-      className={`bg-jade-950 text-white font-sans selection:bg-gold-400/25 h-[100dvh] flex flex-col overflow-hidden ${
+      className={`bg-parchment-100 text-stone-800 font-sans selection:bg-gold-400/30 h-[100dvh] flex flex-col overflow-hidden ${
         riwaya === 'warsh' ? 'riwaya-warsh' : ''
       }`}
     >

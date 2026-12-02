@@ -62,14 +62,14 @@ export const AuthForm: React.FC<AuthFormProps> = ({
   };
 
   const inputClass =
-    'flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 focus-within:border-gold-400/50 transition-colors';
+    'flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white border border-stone-300 focus-within:border-gold-400 transition-colors';
   const fieldClass =
-    'flex-1 bg-transparent outline-none text-sm text-white placeholder:text-jade-100/30';
+    'flex-1 bg-transparent outline-none text-sm text-stone-800 placeholder:text-stone-400';
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {mode !== 'resetPassword' && (
-        <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 p-1">
+        <div className="flex items-center gap-1 rounded-xl border border-stone-200 bg-white p-1">
           {(
             [
               { key: 'signin', label: signInLabel, icon: LogIn },
@@ -83,7 +83,7 @@ export const AuthForm: React.FC<AuthFormProps> = ({
               className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all ${
                 mode === key
                   ? 'bg-gold-400 text-jade-950 shadow-lg shadow-gold-500/20'
-                  : 'text-jade-100/70 hover:text-white'
+                  : 'text-stone-500 hover:text-stone-900'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -94,15 +94,15 @@ export const AuthForm: React.FC<AuthFormProps> = ({
       )}
 
       {mode === 'resetPassword' && (
-        <p className="text-xs leading-relaxed text-jade-100/70">
+        <p className="text-xs leading-relaxed text-stone-600">
           أدخل بريدك الإلكتروني لنرسل لك رابط إعادة التعيين.
         </p>
       )}
 
       <label className="block">
-        <span className="text-xs text-jade-100/70 mb-1.5 block">البريد الإلكتروني</span>
+        <span className="text-xs text-stone-600 mb-1.5 block">البريد الإلكتروني</span>
         <div className={inputClass}>
-          <Mail className="w-4 h-4 text-jade-100/50 shrink-0" />
+          <Mail className="w-4 h-4 text-stone-400 shrink-0" />
           <input
             type="email"
             required
@@ -117,9 +117,9 @@ export const AuthForm: React.FC<AuthFormProps> = ({
 
       {mode !== 'resetPassword' && (
         <label className="block">
-          <span className="mb-1.5 block text-xs text-jade-100/70">كلمة المرور</span>
+          <span className="mb-1.5 block text-xs text-stone-600">كلمة المرور</span>
           <div className={inputClass}>
-            <Lock className="h-4 w-4 shrink-0 text-jade-100/50" />
+            <Lock className="h-4 w-4 shrink-0 text-stone-400" />
             <input
               type="password"
               autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
@@ -137,9 +137,9 @@ export const AuthForm: React.FC<AuthFormProps> = ({
 
       {mode === 'signup' && (
         <label className="block">
-          <span className="text-xs text-jade-100/70 mb-1.5 block">تأكيد كلمة المرور</span>
+          <span className="text-xs text-stone-600 mb-1.5 block">تأكيد كلمة المرور</span>
           <div className={inputClass}>
-            <Lock className="w-4 h-4 text-jade-100/50 shrink-0" />
+            <Lock className="w-4 h-4 text-stone-400 shrink-0" />
             <input
               type="password"
               required
@@ -155,18 +155,18 @@ export const AuthForm: React.FC<AuthFormProps> = ({
       )}
 
       {error && (
-        <div className="flex items-start gap-2.5 p-3 rounded-2xl bg-red-500/10 border border-red-400/25 text-red-200 text-xs">
+        <div className="flex items-start gap-2.5 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
           <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
           <span className="break-all">{error}</span>
         </div>
       )}
       {authError && (
-        <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/15 px-3 py-2 text-sm text-red-200">
+        <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
           {authError}
         </p>
       )}
       {notice && (
-        <p role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-3 py-2 text-sm text-emerald-200">
+        <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
           {notice}
         </p>
       )}
@@ -194,7 +194,7 @@ export const AuthForm: React.FC<AuthFormProps> = ({
         <button
           type="button"
           onClick={() => switchMode('resetPassword')}
-          className="w-full cursor-pointer text-sm font-semibold text-gold-300 hover:text-gold-200"
+          className="w-full cursor-pointer text-sm font-semibold text-gold-700 hover:text-gold-800"
         >
           نسيت كلمة المرور؟
         </button>
@@ -203,7 +203,7 @@ export const AuthForm: React.FC<AuthFormProps> = ({
         <button
           type="button"
           onClick={() => switchMode('signin')}
-          className="w-full cursor-pointer text-sm font-semibold text-gold-300 hover:text-gold-200"
+          className="w-full cursor-pointer text-sm font-semibold text-gold-700 hover:text-gold-800"
         >
           العودة إلى تسجيل الدخول
         </button>

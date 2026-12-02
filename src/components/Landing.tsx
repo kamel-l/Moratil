@@ -128,9 +128,9 @@ export const Landing: React.FC<LandingProps> = ({ onEnter }) => {
         };
 
   return (
-    <div className="min-h-screen bg-jade-950 text-white overflow-x-hidden">
+    <div className="min-h-screen bg-parchment-100 text-stone-800 overflow-x-hidden bg-pattern-subtle">
       {/* En-tête */}
-      <header className="sticky top-0 z-50 border-b border-white/10 backdrop-blur-md bg-jade-950/70">
+      <header className="sticky top-0 z-50 border-b border-stone-200 backdrop-blur-md bg-parchment-50/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gold-400 text-jade-950 flex items-center justify-center font-bold text-xl sm:text-2xl shadow-lg shadow-gold-500/20 font-display">
@@ -138,18 +138,18 @@ export const Landing: React.FC<LandingProps> = ({ onEnter }) => {
             </div>
             <div>
               <div className="font-bold text-lg sm:text-xl font-display tracking-tight">مُرتِّل</div>
-              <p className="text-[11px] text-jade-200/70 -mt-0.5">القرآن الذكي</p>
+              <p className="text-[11px] text-stone-500 -mt-0.5">القرآن الذكي</p>
             </div>
           </div>
 
-          <nav className="hidden md:flex items-center gap-8 text-sm text-jade-100/80" aria-label="التنقّل الرئيسي">
-            <a href="#features" className="hover:text-gold-300 transition-colors">
+          <nav className="hidden md:flex items-center gap-8 text-sm text-stone-600" aria-label="التنقّل الرئيسي">
+            <a href="#features" className="hover:text-gold-700 transition-colors">
               المزايا
             </a>
-            <a href="#how" className="hover:text-gold-300 transition-colors">
+            <a href="#how" className="hover:text-gold-700 transition-colors">
               كيف يعمل
             </a>
-            <a href="#faq" className="hover:text-gold-300 transition-colors">
+            <a href="#faq" className="hover:text-gold-700 transition-colors">
               الأسئلة الشائعة
             </a>
           </nav>
@@ -182,7 +182,7 @@ export const Landing: React.FC<LandingProps> = ({ onEnter }) => {
           <div className="space-y-7 text-center lg:text-right">
             <motion.span
               {...heroItem(0)}
-              className="inline-flex items-center gap-2 text-xs font-semibold text-gold-200 bg-white/5 border border-gold-400/30 px-3.5 py-1.5 rounded-full"
+              className="inline-flex items-center gap-2 text-xs font-semibold text-gold-800 bg-white/70 border border-gold-300 px-3.5 py-1.5 rounded-full"
             >
               <Sparkles className="w-3.5 h-3.5" />
               منصّة ذكية لحفظ القرآن الكريم
@@ -198,7 +198,7 @@ export const Landing: React.FC<LandingProps> = ({ onEnter }) => {
 
             <motion.p
               {...heroItem(0.16)}
-              className="text-base sm:text-lg text-jade-100/80 leading-relaxed max-w-xl mx-auto lg:mx-0"
+              className="text-base sm:text-lg text-stone-600 leading-relaxed max-w-xl mx-auto lg:mx-0"
             >
               مُرتِّل منصّة ذكية تجمع التسميع الصوتي مع التصحيح الفوري، وخطط التكرار المتباعد
               لتثبيت الحفظ، والتفسير الميسّر، وتحديات الأصدقاء — في تجربة واحدة سلسة.
@@ -217,7 +217,7 @@ export const Landing: React.FC<LandingProps> = ({ onEnter }) => {
               </button>
               <a
                 href="#how"
-                className="w-full sm:w-auto flex items-center justify-center gap-2 glass-panel text-white font-semibold px-7 py-3.5 rounded-2xl hover:bg-white/10 transition-colors"
+                className="w-full sm:w-auto flex items-center justify-center gap-2 glass-panel text-stone-800 font-semibold px-7 py-3.5 rounded-2xl hover:bg-white/70 transition-colors"
               >
                 <span>كيف يعمل؟</span>
               </a>
@@ -225,18 +225,18 @@ export const Landing: React.FC<LandingProps> = ({ onEnter }) => {
 
             <motion.div
               {...heroItem(0.32)}
-              className="flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2 text-xs text-jade-100/70 pt-2"
+              className="flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2 text-xs text-stone-500 pt-2"
             >
               <span className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-jade-300" />
+                <ShieldCheck className="w-4 h-4 text-jade-600" />
                 خصوصية محفوظة
               </span>
               <span className="flex items-center gap-1.5">
-                <Smartphone className="w-4 h-4 text-jade-300" />
+                <Smartphone className="w-4 h-4 text-jade-600" />
                 يعمل على الويب وأندرويد
               </span>
               <span className="flex items-center gap-1.5">
-                <Star className="w-4 h-4 text-gold-300" />
+                <Star className="w-4 h-4 text-gold-600" />
                 المصحف كامل مع التفسير
               </span>
             </motion.div>
@@ -256,43 +256,43 @@ export const Landing: React.FC<LandingProps> = ({ onEnter }) => {
 
                 {/* En-tête du rappel */}
                 <div className="relative flex items-start gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-gold-400/15 border border-gold-400/30 text-gold-300 flex items-center justify-center animate-pulse-ring shrink-0">
+                  <div className="w-12 h-12 rounded-2xl bg-gold-100 border border-gold-300 text-gold-700 flex items-center justify-center animate-pulse-ring shrink-0">
                     <BellRing className="w-6 h-6" />
                   </div>
                   <div className="min-w-0">
-                    <span className="inline-block text-[11px] font-bold text-gold-200 bg-white/5 border border-gold-400/30 px-2.5 py-1 rounded-full">
+                    <span className="inline-block text-[11px] font-bold text-gold-800 bg-white/70 border border-gold-300 px-2.5 py-1 rounded-full">
                       تذكير اليوم
                     </span>
-                    <h3 className="font-display font-bold text-lg text-white mt-1.5">
+                    <h3 className="font-display font-bold text-lg text-jade-950 mt-1.5">
                       لديك جلسة تسميع اليوم
                     </h3>
                   </div>
                 </div>
 
-                <p className="relative text-sm text-jade-100/75 leading-relaxed">
+                <p className="relative text-sm text-stone-600 leading-relaxed">
                   حان وقت مراجعتك اليومية — لا تدع سلسلة التزامك تنقطع، سمّع آياتك وثبّت حفظك.
                 </p>
 
                 {/* Détails de la session */}
-                <div className="relative bg-white/5 border border-white/10 rounded-2xl p-4 space-y-3">
+                <div className="relative bg-white/70 border border-stone-200 rounded-2xl p-4 space-y-3">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="flex items-center gap-1.5 font-semibold text-white">
-                      <BookOpen className="w-4 h-4 text-jade-300" />
+                    <span className="flex items-center gap-1.5 font-semibold text-jade-900">
+                      <BookOpen className="w-4 h-4 text-jade-600" />
                       سورة الفاتحة
                     </span>
-                    <span className="text-xs text-jade-100/60">الآية 1 من 7</span>
+                    <span className="text-xs text-stone-500">الآية 1 من 7</span>
                   </div>
 
-                  <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                  <div className="h-1.5 w-full rounded-full bg-stone-200 overflow-hidden">
                     <div className="h-full w-[14%] rounded-full bg-gold-400" />
                   </div>
 
                   <div className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-1.5 font-semibold text-jade-300">
+                    <span className="flex items-center gap-1.5 font-semibold text-jade-600">
                       <Check className="w-4 h-4" />
                       الهدف اليومي: 15 آية
                     </span>
-                    <span className="text-gold-300 font-bold">1,240 حسنة</span>
+                    <span className="text-gold-700 font-bold">1,240 حسنة</span>
                   </div>
                 </div>
 
@@ -311,7 +311,7 @@ export const Landing: React.FC<LandingProps> = ({ onEnter }) => {
       </section>
 
       {/* Bandeau de chiffres */}
-      <section className="bg-jade-900/60 border-y border-white/10">
+      <section className="bg-white/50 border-y border-stone-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
           {[
             { value: '114', label: 'سورة كاملة' },
@@ -320,23 +320,23 @@ export const Landing: React.FC<LandingProps> = ({ onEnter }) => {
             { value: '∞', label: 'خطط مراجعة' },
           ].map((stat, i) => (
             <Reveal key={stat.label} delay={i * 0.08}>
-              <div className="font-display text-3xl sm:text-4xl font-bold text-gold-300">
+              <div className="font-display text-3xl sm:text-4xl font-bold text-gold-700">
                 {stat.value}
               </div>
-              <div className="text-xs sm:text-sm text-jade-100/70 mt-1">{stat.label}</div>
+              <div className="text-xs sm:text-sm text-stone-500 mt-1">{stat.label}</div>
             </Reveal>
           ))}
         </div>
       </section>
 
       {/* Mazaia / Fonctionnalités */}
-      <section id="features" className="bg-jade-950 py-20 sm:py-24">
+      <section id="features" className="bg-transparent py-20 sm:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal className="text-center max-w-2xl mx-auto mb-14">
             <h2 className="font-display text-3xl sm:text-4xl font-bold">
               كل ما تحتاجه <span className="text-gold-gradient">لحفظ متقن</span>
             </h2>
-            <p className="text-jade-100/70 mt-4 leading-relaxed">
+            <p className="text-stone-600 mt-4 leading-relaxed">
               أدوات مصمّمة بعناية تجمع بين التقنية الذكية وروح التدبّر، لتجعل رحلة حفظك أكثر
               التزامًا وإتقانًا.
             </p>
@@ -355,13 +355,13 @@ export const Landing: React.FC<LandingProps> = ({ onEnter }) => {
                 <motion.div key={feature.title} variants={staggerItem}>
                   <TiltCard
                     maxTilt={6}
-                    className="h-full preserve-3d glass-panel rounded-2xl p-6 hover:bg-white/10 transition-colors"
+                    className="h-full preserve-3d glass-panel rounded-2xl p-6 hover:bg-white/70 transition-colors"
                   >
-                    <div className="w-12 h-12 rounded-xl bg-gold-400/15 border border-gold-400/30 text-gold-300 flex items-center justify-center mb-4">
+                    <div className="w-12 h-12 rounded-xl bg-gold-100 border border-gold-300 text-gold-700 flex items-center justify-center mb-4">
                       <Icon className="w-6 h-6" />
                     </div>
                     <h3 className="font-bold text-lg mb-2">{feature.title}</h3>
-                    <p className="text-sm text-jade-100/70 leading-relaxed">
+                    <p className="text-sm text-stone-600 leading-relaxed">
                       {feature.description}
                     </p>
                   </TiltCard>
@@ -373,7 +373,7 @@ export const Landing: React.FC<LandingProps> = ({ onEnter }) => {
       </section>
 
       {/* Comment ça marche */}
-      <section id="how" className="bg-jade-900/40 py-20 sm:py-24 border-y border-white/10">
+      <section id="how" className="bg-white/40 py-20 sm:py-24 border-y border-stone-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal className="text-center max-w-2xl mx-auto mb-14">
             <h2 className="font-display text-3xl sm:text-4xl font-bold">
@@ -387,14 +387,14 @@ export const Landing: React.FC<LandingProps> = ({ onEnter }) => {
               return (
                 <Reveal key={step.title} delay={i * 0.1}>
                   <div className="relative glass-panel rounded-2xl p-7 h-full">
-                    <span className="absolute top-5 left-6 font-display text-5xl font-bold text-white/10">
+                    <span className="absolute top-5 left-6 font-display text-5xl font-bold text-stone-900/10">
                       {i + 1}
                     </span>
-                    <div className="w-12 h-12 rounded-xl bg-jade-500/20 border border-jade-400/30 text-jade-200 flex items-center justify-center mb-4">
+                    <div className="w-12 h-12 rounded-xl bg-jade-100 border border-jade-300 text-jade-700 flex items-center justify-center mb-4">
                       <Icon className="w-6 h-6" />
                     </div>
                     <h3 className="font-bold text-lg mb-2">{step.title}</h3>
-                    <p className="text-sm text-jade-100/70 leading-relaxed">{step.description}</p>
+                    <p className="text-sm text-stone-600 leading-relaxed">{step.description}</p>
                   </div>
                 </Reveal>
               );
@@ -404,7 +404,7 @@ export const Landing: React.FC<LandingProps> = ({ onEnter }) => {
       </section>
 
       {/* FAQ */}
-      <section id="faq" className="bg-jade-950 py-20 sm:py-24">
+      <section id="faq" className="bg-transparent py-20 sm:py-24">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal className="text-center mb-12">
             <h2 className="font-display text-3xl sm:text-4xl font-bold">
@@ -421,11 +421,11 @@ export const Landing: React.FC<LandingProps> = ({ onEnter }) => {
                     <button
                       onClick={() => setOpenFaq(isOpen ? null : i)}
                       aria-expanded={isOpen}
-                      className="w-full flex items-center justify-between gap-4 text-right px-5 py-4 cursor-pointer hover:bg-white/5 transition-colors"
+                      className="w-full flex items-center justify-between gap-4 text-right px-5 py-4 cursor-pointer hover:bg-white/70 transition-colors"
                     >
                       <span className="font-semibold text-sm sm:text-base">{faq.question}</span>
                       <ChevronDown
-                        className={`w-5 h-5 text-gold-300 shrink-0 transition-transform duration-300 ${
+                        className={`w-5 h-5 text-gold-600 shrink-0 transition-transform duration-300 ${
                           isOpen ? 'rotate-180' : ''
                         }`}
                       />
@@ -436,7 +436,7 @@ export const Landing: React.FC<LandingProps> = ({ onEnter }) => {
                       transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
                       className="overflow-hidden"
                     >
-                      <p className="px-5 pb-5 text-sm text-jade-100/75 leading-relaxed">
+                      <p className="px-5 pb-5 text-sm text-stone-600 leading-relaxed">
                         {faq.answer}
                       </p>
                     </motion.div>
@@ -464,7 +464,7 @@ export const Landing: React.FC<LandingProps> = ({ onEnter }) => {
           <h2 className="font-display text-3xl sm:text-4xl font-bold">
             ابدأ رحلة حفظك اليوم
           </h2>
-          <p className="text-jade-100/80 leading-relaxed">
+          <p className="text-stone-600 leading-relaxed">
             انضم إلى مُرتِّل وحوّل حفظك إلى عادة يومية متقنة بمساعدة التصحيح الصوتي والتكرار
             المتباعد.
           </p>
@@ -479,8 +479,8 @@ export const Landing: React.FC<LandingProps> = ({ onEnter }) => {
       </section>
 
       {/* Pied de page */}
-      <footer className="bg-jade-950 border-t border-white/10 py-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-jade-100/60">
+      <footer className="bg-parchment-200 border-t border-stone-200 py-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-500">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-gold-400 text-jade-950 flex items-center justify-center font-bold font-display">
               مُ

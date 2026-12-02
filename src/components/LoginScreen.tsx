@@ -70,7 +70,7 @@ export function LoginScreen({ authError, onBack }: LoginScreenProps) {
   return (
     <main
       dir="rtl"
-      className="relative isolate min-h-screen overflow-hidden bg-jade-950 p-4 text-white flex items-center justify-center"
+      className="relative isolate min-h-screen overflow-hidden bg-parchment-100 p-4 text-stone-800 flex items-center justify-center"
     >
       <div
         aria-hidden="true"
@@ -94,7 +94,7 @@ export function LoginScreen({ authError, onBack }: LoginScreenProps) {
             </div>
             <div>
               <div className="font-display text-xl font-bold tracking-tight">مُرتِّل</div>
-              <p className="-mt-0.5 text-[11px] text-jade-200/70">القرآن الذكي</p>
+              <p className="-mt-0.5 text-[11px] text-stone-500">القرآن الذكي</p>
             </div>
           </div>
 
@@ -103,14 +103,14 @@ export function LoginScreen({ authError, onBack }: LoginScreenProps) {
             <span className="mt-1.5 block text-gold-gradient">وابدأ رحلة حفظك</span>
           </h1>
 
-          <p className="mx-auto max-w-md text-sm leading-relaxed text-jade-100/75 sm:text-base lg:mx-0">
+          <p className="mx-auto max-w-md text-sm leading-relaxed text-stone-600 sm:text-base lg:mx-0">
             حسابك يحفظ تقدّمك وآياتك المتقنة وخطط مراجعتك، ويزامنها معك على كل أجهزتك.
           </p>
 
           <ul className="mx-auto max-w-md space-y-2.5 text-right lg:mx-0">
             {HIGHLIGHTS.map(({ icon: Icon, text }) => (
-              <li key={text} className="flex items-center gap-2.5 text-sm text-jade-100/85">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-gold-400/25 bg-gold-400/15 text-gold-300">
+              <li key={text} className="flex items-center gap-2.5 text-sm text-stone-700">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-gold-300 bg-gold-100 text-gold-700">
                   <Icon className="h-4 w-4" />
                 </span>
                 {text}
@@ -119,8 +119,8 @@ export function LoginScreen({ authError, onBack }: LoginScreenProps) {
           </ul>
         </div>
 
-        <div className="glass-panel space-y-5 rounded-3xl p-6 shadow-2xl shadow-black/40 sm:p-8">
-          <div className="flex items-center gap-2 text-xs font-semibold text-gold-200">
+        <div className="glass-panel space-y-5 rounded-3xl p-6 shadow-xl shadow-black/10 sm:p-8">
+          <div className="flex items-center gap-2 text-xs font-semibold text-gold-800">
             <Sparkles className="h-3.5 w-3.5" />
             الدخول إلى مُرتِّل
           </div>
@@ -128,11 +128,11 @@ export function LoginScreen({ authError, onBack }: LoginScreenProps) {
           {!isConfigured && (
             <div
               role="alert"
-              className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-4 text-sm leading-6 text-amber-200"
+              className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-6 text-amber-800"
             >
               <p className="font-bold">يلزم إعداد Supabase لتفعيل تسجيل الدخول.</p>
               <p className="mt-1">أضف القيم التالية إلى ملف .env.local:</p>
-              <ul dir="ltr" className="mt-2 list-inside list-disc text-xs text-amber-100/80">
+              <ul dir="ltr" className="mt-2 list-inside list-disc text-xs text-amber-700">
                 {missingSupabaseConfig.map((key) => <li key={key}>{key}</li>)}
               </ul>
             </div>
@@ -146,7 +146,7 @@ export function LoginScreen({ authError, onBack }: LoginScreenProps) {
             notice={notice}
           />
 
-          <p className="text-center text-[11px] leading-relaxed text-jade-100/50">
+          <p className="text-center text-[11px] leading-relaxed text-stone-500">
             بياناتك تُحفظ محليًا أولًا، ثم تُزامَن مع حسابك تلقائيًا.
           </p>
 
@@ -154,7 +154,7 @@ export function LoginScreen({ authError, onBack }: LoginScreenProps) {
             <button
               type="button"
               onClick={onBack}
-              className="flex w-full cursor-pointer items-center justify-center gap-1.5 text-xs text-jade-100/60 transition-colors hover:text-gold-300"
+              className="flex w-full cursor-pointer items-center justify-center gap-1.5 text-xs text-stone-500 transition-colors hover:text-gold-700"
             >
               <ArrowRight className="h-3.5 w-3.5" />
               العودة إلى التطبيق

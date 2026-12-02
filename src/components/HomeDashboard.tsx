@@ -71,34 +71,33 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         initial={reduceMotion ? false : { opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45, ease: 'easeOut' }}
-        className="relative isolate overflow-hidden rounded-[2rem] border border-emerald-800/70 bg-[radial-gradient(ellipse_at_82%_15%,rgba(16,185,129,0.28),transparent_38%),linear-gradient(125deg,#022c22_0%,#064e3b_58%,#073b32_100%)] px-6 py-8 text-white shadow-xl shadow-emerald-950/10 sm:px-9 sm:py-10"
+        className="bg-brand-gradient relative isolate overflow-hidden rounded-[2rem] border border-gold-300/70 px-6 py-8 text-stone-800 shadow-[0_30px_60px_-40px_rgba(80,55,20,0.5)] sm:px-9 sm:py-10"
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -left-20 -top-28 h-72 w-72 rounded-full border border-emerald-200/10"
+          className="pointer-events-none absolute -left-20 -top-28 h-72 w-72 rounded-full border border-gold-500/20"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -left-8 -top-16 h-52 w-52 rounded-full border border-amber-200/10"
+          className="pointer-events-none absolute -left-8 -top-16 h-52 w-52 rounded-full border border-jade-500/15"
         />
         <div className="relative z-10 flex flex-col justify-between gap-8 sm:flex-row sm:items-center">
           <div className="max-w-2xl space-y-4">
-            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200/20 bg-emerald-950/35 px-3 py-1 text-xs font-semibold text-amber-200">
+            <span className="inline-flex items-center gap-2 rounded-full border border-gold-300 bg-white/70 px-3 py-1 text-xs font-semibold text-gold-800">
               <Orbit className="h-4 w-4" />
               رفيق رحلتك مع القرآن
             </span>
-            <h1 className="font-serif text-3xl font-bold leading-tight sm:text-4xl">
+            <h1 className="font-serif text-3xl font-bold leading-tight text-jade-950 sm:text-4xl">
               وردٌ يسير، وأثرٌ يبقى
             </h1>
-            <p className="max-w-xl text-sm leading-7 text-emerald-50/85">
+            <p className="max-w-xl text-sm leading-7 text-stone-600">
               تابع حفظك ومراجعتك على مهل، وابدأ وضع الحفظ أو أكمل من آخر موضع وصلت إليه.
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
               <Button
                 size="lg"
-                icon={<GraduationCap className="h-5 w-5 text-amber-200" />}
+                icon={<GraduationCap className="h-5 w-5" />}
                 onClick={onOpenMemorization}
-                className="border border-white/20 bg-white/10 text-white backdrop-blur-sm hover:bg-white/15 focus-visible:outline-amber-200"
               >
                 ابدأ وضع الحفظ
               </Button>
@@ -107,13 +106,13 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 
           <motion.div
             aria-hidden="true"
-            className="mx-auto flex h-36 w-36 shrink-0 items-center justify-center rounded-full border border-amber-100/20 bg-emerald-950/30 shadow-[0_0_70px_rgba(16,185,129,0.16)] sm:mx-2 sm:h-44 sm:w-44"
+            className="mx-auto flex h-36 w-36 shrink-0 items-center justify-center rounded-full border border-gold-400/40 bg-white/50 shadow-[0_0_70px_rgba(208,168,68,0.18)] sm:mx-2 sm:h-44 sm:w-44"
             style={{ perspective: 700 }}
             whileHover={reduceMotion ? undefined : { rotateY: -5, rotateX: 3, scale: 1.03 }}
             transition={{ type: 'spring', stiffness: 180, damping: 18 }}
           >
-            <div className="flex h-[78%] w-[78%] items-center justify-center rounded-full border border-dashed border-amber-200/40 bg-gradient-to-br from-emerald-700/40 to-emerald-950/50">
-              <BookOpen className="h-16 w-16 stroke-[1.2] text-amber-200 drop-shadow-[0_0_18px_rgba(253,230,138,0.28)] sm:h-[4.5rem] sm:w-[4.5rem]" />
+            <div className="flex h-[78%] w-[78%] items-center justify-center rounded-full border border-dashed border-gold-400/60 bg-gradient-to-br from-gold-100 to-parchment-200">
+              <BookOpen className="h-16 w-16 stroke-[1.2] text-gold-700 drop-shadow-[0_0_18px_rgba(208,168,68,0.35)] sm:h-[4.5rem] sm:w-[4.5rem]" />
             </div>
           </motion.div>
         </div>
