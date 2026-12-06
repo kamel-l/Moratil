@@ -199,6 +199,218 @@ export function findSimilarAyahs(
     .slice(0, Math.max(1, limit));
 }
 
+// ────────────────────────────────────────────────────────────
+// تقييم التسميع (مقارنة الكلام المنطوق بنص الآية)
+// ────────────────────────────────────────────────────────────
+
+/** حالة الكلمة المنطوقة مقارنة بما هو متوقع في الآية. */
+export type RecitationWordStatus = 'correct' | 'close' | 'wrong' | 'missing';
+
+export interface RecitationWordResult {
+  status: RecitationWordStatus;
+  /** الكلمة الأصلية من الآية (بالتشكيل). */
+  expectedWord: string;
+  /** ما التقطه التعرّف الصوتي؛ يكون null عند الكلمة الناقصة. */
+  recitedWord: string | null;
+  /** نسبة التشابه 0–1. */
+  similarity: number;
+}
+
+export interface RecitationEvaluation {
+  /** الدقة من 0 إلى 100 محسوبة على عدد كلمات الآية. */
+  accuracy: number;
+  /** تسميع متقن: كل كلمات الآية مطابقة دون خطأ ولا نقص. */
+  isFlawless: boolean;
+  expectedWordCount: number;
+  matchedWordCount: number;
+  extraWordCount: number;
+  /** نتيجة كل كلمة من كلمات الآية بالترتيب نفسه. */
+  words: RecitationWordResult[];
+  /** كلمات زائدة نطق بها القارئ ولم ترد في الآية. */
+  extras: string[];
+  mistakes: { expectedWord: string; recitedWord: string }[];
+}
+
+/** تجاوز هذا التشابه يجعل الكلمة تُعتبر مطابقة (وإن كانت ليست مطابقة تمامًا). */
+const RECITATION_MATCH_THRESHOLD = 0.6;
+/** تجاوز هذا التشابه يجعل الكلمة مطابقة تمامًا. */
+const RECITATION_CORRECT_THRESHOLD = 0.85;
+/** الحد الأدنى للتشابه لاعتبار الكلمة المنطوقة بديلًا خاطئًا عن الكلمة الناقصة. */
+const RECITATION_LOOSE_THRESHOLD = 0.4;
+
+/**
+ * يقارن نصًا منطوقًا (من التعرّف الصوتي) بنص آية ويُنتج تقييمًا تفصيليًا
+ * لكل كلمة: مطابقة، قريبة، خاطئة، أو ناقصة، إضافة إلى الدقة والأخطاء.
+ */
+export function evaluateRecitation(recitedText: string, expectedText: string): RecitationEvaluation {
+  const expectedWords = extractWords(expectedText);
+  const recitedWords = extractWords(recitedText);
+  const m = expectedWords.length;
+  const n = recitedWords.length;
+
+  const buildResult = (words: RecitationWordResult[], extras: string[]): RecitationEvaluation => {
+    const matchedWordCount = words.filter(
+      (word) => word.status === 'correct' || word.status === 'close',
+    ).length;
+    const score = words.reduce(
+      (total, word) =>
+        total + (word.status === 'correct' ? 1 : word.status === 'close' ? 0.8 : 0),
+      0,
+    );
+    const accuracy = m > 0 ? Math.round((score / m) * 100) : 0;
+    const mistakes = words
+      .filter((word) => word.status === 'wrong' || word.status === 'missing')
+      .map((word) => ({ expectedWord: word.expectedWord, recitedWord: word.recitedWord ?? '' }));
+    return {
+      accuracy,
+      isFlawless: m > 0 && matchedWordCount === m,
+      expectedWordCount: m,
+      matchedWordCount,
+      extraWordCount: extras.length,
+      words,
+      extras,
+      mistakes,
+    };
+  };
+
+  const allMissing = expectedWords.map<RecitationWordResult>((word) => ({
+    status: 'missing',
+    expectedWord: word.original,
+    recitedWord: null,
+    similarity: 0,
+  }));
+
+  if (m === 0) return buildResult([], recitedWords.map((word) => word.original));
+  if (n === 0) return buildResult(allMissing, []);
+
+  // مصفوفة التشابه بين كل كلمة متوقعة وكل كلمة منطوقة
+  const similarity: number[][] = Array.from({ length: m }, (_, i) =>
+    Array.from({ length: n }, (_, j) =>
+      wordSimilarity(expectedWords[i].normalized, recitedWords[j].normalized),
+    ),
+  );
+
+  // محاذاة تسلسلية تُعظّم عدد المطابقات، مع تفضيل الفجوة على الاستبدال الخاطئ
+  const score: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
+  const move: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
+
+  for (let i = 1; i <= m; i += 1) {
+    score[i][0] = 0;
+    move[i][0] = 1; // تخطّي كلمة متوقعة
+  }
+  for (let j = 1; j <= n; j += 1) {
+    score[0][j] = 0;
+    move[0][j] = 2; // كلمة منطوقة زائدة
+  }
+
+  for (let i = 1; i <= m; i += 1) {
+    for (let j = 1; j <= n; j += 1) {
+      const isMatch = similarity[i - 1][j - 1] >= RECITATION_MATCH_THRESHOLD;
+      const diagonal = score[i - 1][j - 1] + (isMatch ? 1 : -1);
+      const up = score[i - 1][j];
+      const left = score[i][j - 1];
+
+      let best = up;
+      let chosen = 1;
+      if (left > best) {
+        best = left;
+        chosen = 2;
+      }
+      if (isMatch && diagonal >= best) {
+        best = diagonal;
+        chosen = 0;
+      }
+      score[i][j] = best;
+      move[i][j] = chosen;
+    }
+  }
+
+  type Op =
+    | { kind: 'match'; i: number; j: number }
+    | { kind: 'missing'; i: number }
+    | { kind: 'extra'; j: number };
+
+  const ops: Op[] = [];
+  let i = m;
+  let j = n;
+  while (i > 0 || j > 0) {
+    if (i === 0) {
+      ops.push({ kind: 'extra', j: j - 1 });
+      j -= 1;
+    } else if (j === 0) {
+      ops.push({ kind: 'missing', i: i - 1 });
+      i -= 1;
+    } else if (move[i][j] === 0) {
+      ops.push({ kind: 'match', i: i - 1, j: j - 1 });
+      i -= 1;
+      j -= 1;
+    } else if (move[i][j] === 1) {
+      ops.push({ kind: 'missing', i: i - 1 });
+      i -= 1;
+    } else {
+      ops.push({ kind: 'extra', j: j - 1 });
+      j -= 1;
+    }
+  }
+  ops.reverse();
+
+  const results: RecitationWordResult[] = expectedWords.map<RecitationWordResult>((word) => ({
+    status: 'missing',
+    expectedWord: word.original,
+    recitedWord: null,
+    similarity: 0,
+  }));
+  const extras: string[] = [];
+
+  let cursor = 0;
+  while (cursor < ops.length) {
+    const op = ops[cursor];
+    if (op.kind === 'match') {
+      const value = similarity[op.i][op.j];
+      results[op.i] = {
+        status: value >= RECITATION_CORRECT_THRESHOLD ? 'correct' : 'close',
+        expectedWord: expectedWords[op.i].original,
+        recitedWord: recitedWords[op.j].original,
+        similarity: value,
+      };
+      cursor += 1;
+      continue;
+    }
+
+    // مجموعة من الكلمات غير المطابقة: نقرن المتوقع بالنطق إن كانا متشابهين
+    const missingIndexes: number[] = [];
+    const extraIndexes: number[] = [];
+    while (cursor < ops.length && ops[cursor].kind !== 'match') {
+      const unmatched = ops[cursor];
+      if (unmatched.kind === 'missing') missingIndexes.push(unmatched.i);
+      else if (unmatched.kind === 'extra') extraIndexes.push(unmatched.j);
+      cursor += 1;
+    }
+
+    const pairedRecited = new Set<number>();
+    const limit = Math.min(missingIndexes.length, extraIndexes.length);
+    for (let p = 0; p < limit; p += 1) {
+      const expectedIndex = missingIndexes[p];
+      const recitedIndex = extraIndexes[p];
+      const value = similarity[expectedIndex][recitedIndex];
+      if (value >= RECITATION_LOOSE_THRESHOLD) {
+        results[expectedIndex] = {
+          status: 'wrong',
+          expectedWord: expectedWords[expectedIndex].original,
+          recitedWord: recitedWords[recitedIndex].original,
+          similarity: value,
+        };
+        pairedRecited.add(recitedIndex);
+      }
+    }
+    for (const recitedIndex of extraIndexes) {
+      if (!pairedRecited.has(recitedIndex)) extras.push(recitedWords[recitedIndex].original);
+    }
+  }
+
+  return buildResult(results, extras);
+}
+
 /**
  * Formats seconds into MM:SS
  */

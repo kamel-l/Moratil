@@ -475,6 +475,7 @@ function AuthenticatedApp({
               riwaya={riwaya}
               initialSurahNumber={selectedSurahNumber}
               initialAyahNumber={initialAyahNumber}
+              onProgressRecorded={refreshAllState}
             />
           )}
 

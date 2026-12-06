@@ -7,6 +7,7 @@ import {
   Headphones,
   LayoutList,
   Loader2,
+  Mic,
   Pause,
   Play,
   RotateCcw,
@@ -18,6 +19,7 @@ import { SurahMeta } from '../data/quranSurahsList';
 import { getAyahAudioUrl, getRecitersByRiwaya, POPULAR_RECITERS } from '../utils/audioReciters';
 import { removeOpeningBasmalah } from '../utils/arabicUtils';
 import { Button, PageHero } from './ui';
+import { RecitationEvaluator } from './RecitationEvaluator';
 
 // ═══════════════════════════════════════════════════════════════
 // الأنواع والمساعدات
@@ -34,6 +36,8 @@ interface MemorizationModeProps {
   initialSurahNumber?: number;
   /** الآية التي يبدأ منها النطاق عند الدخول إلى وضع الحفظ (من آخر موضع). */
   initialAyahNumber?: number;
+  /** يُستدعى بعد تسجيل نتيجة تسميع جديدة لتحديث الإحصاءات وخطط المراجعة. */
+  onProgressRecorded?: () => void;
 }
 
 interface PlaybackSession {
@@ -295,6 +299,7 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
   riwaya,
   initialSurahNumber,
   initialAyahNumber,
+  onProgressRecorded,
 }) => {
   const [surahNumber, setSurahNumber] = useState(initialSurahNumber ?? 1);
   const [surah, setSurah] = useState<Surah | null>(null);
@@ -1038,6 +1043,24 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
                 );
               })
             )}
+          </section>
+
+          <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs">
+            <div className="mb-1 flex items-center gap-2">
+              <Mic className="h-5 w-5 text-emerald-700" />
+              <h2 className="font-bold text-stone-900">التسميع الآلي بالصوت</h2>
+            </div>
+            <p className="mb-4 text-sm leading-6 text-stone-500">
+              سمّع الآيات بصوتك آيةً آية، فيُقارَن كلامك بالنص ويُقيَّم تلقائيًا، مع كشف الأخطاء
+              وتسجيلها في خطة المراجعة.
+            </p>
+            <RecitationEvaluator
+              ayahs={selectedAyahs}
+              surahNumber={surah.number}
+              surahName={surah.name}
+              riwaya={riwaya}
+              onRecorded={onProgressRecorded}
+            />
           </section>
 
           <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">

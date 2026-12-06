@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  evaluateRecitation,
   extractWords,
   findSimilarAyahs,
   formatTime,
@@ -68,6 +69,62 @@ describe('arabicUtils', () => {
       numberInSurah: 10,
       sharedWords: ['اياك', 'نستعين'],
     });
+  });
+});
+
+describe('evaluateRecitation', () => {
+  const verse = 'صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ';
+
+  it('scores a flawless recitation at 100%', () => {
+    const result = evaluateRecitation(verse, verse);
+
+    expect(result.accuracy).toBe(100);
+    expect(result.isFlawless).toBe(true);
+    expect(result.matchedWordCount).toBe(4);
+    expect(result.words.every((word) => word.status === 'correct')).toBe(true);
+    expect(result.mistakes).toHaveLength(0);
+  });
+
+  it('matches recitation without diacritics and with alef variants', () => {
+    const result = evaluateRecitation('صراط الذين انعمت عليهم', verse);
+
+    expect(result.accuracy).toBe(100);
+    expect(result.isFlawless).toBe(true);
+    expect(result.mistakes).toHaveLength(0);
+  });
+
+  it('flags a skipped word as a missing mistake', () => {
+    const result = evaluateRecitation('كِتَاب', 'كِتَابُ الله');
+
+    expect(result.words[1].status).toBe('missing');
+    expect(result.mistakes).toHaveLength(1);
+    expect(result.mistakes[0]).toMatchObject({ expectedWord: 'الله', recitedWord: '' });
+    expect(result.isFlawless).toBe(false);
+  });
+
+  it('reports a mispronounced word as wrong', () => {
+    const result = evaluateRecitation('حِجَاب', 'كِتَاب');
+
+    expect(result.words[0].status).toBe('wrong');
+    expect(result.mistakes[0]).toMatchObject({ recitedWord: 'حِجَاب' });
+    expect(result.accuracy).toBe(0);
+  });
+
+  it('counts extra recited words separately from the verse', () => {
+    const result = evaluateRecitation('كِتَابٌ الْجَدِيد', 'كِتَابٌ');
+
+    expect(result.extraWordCount).toBe(1);
+    expect(result.matchedWordCount).toBe(1);
+    expect(result.extras).toEqual(['الْجَدِيد']);
+    expect(result.isFlawless).toBe(true);
+  });
+
+  it('treats an empty recitation as fully missing', () => {
+    const result = evaluateRecitation('', 'كِتَابُ الله');
+
+    expect(result.accuracy).toBe(0);
+    expect(result.isFlawless).toBe(false);
+    expect(result.words.every((word) => word.status === 'missing')).toBe(true);
   });
 });
 
