@@ -14,6 +14,11 @@ export interface RecitationStartOptions {
   onText: (text: string, isFinal: boolean) => void;
   /** يُستدعى عند حدوث خطأ في التعرّف. */
   onError?: (message: string) => void;
+  /**
+   * عند true تُدار جلسة استماع متّصلة: يُعاد تشغيل المُعرّف تلقائيًا بعد كل
+   * توقّف طبيعي في الكلام ويُجمَع النص عبر المقاطع (مناسب لتسميع مقطع كامل).
+   */
+  continuous?: boolean;
 }
 
 // ── الحد الأدنى من أنواع Web Speech API (غير مُعرّفة في lib.dom لكل المتصفحات) ──
@@ -60,6 +65,154 @@ function getWebSpeechCtor(): WebSpeechCtor | null {
 let nativePartialListener: PluginListenerHandle | null = null;
 let webRecognition: WebSpeechInstance | null = null;
 
+// ── حالة جلسة التسميع المتّصل (تجميع النص عبر مقاطع الاستماع المتعددة) ──
+interface ContinuousSession {
+  options: RecitationStartOptions;
+  /** النص المثبَّت من المقاطع المنتهية. */
+  committed: string;
+  /** نص المقطع الجاري حاليًا. */
+  sessionText: string;
+  stopping: boolean;
+  restarting: boolean;
+  restartTimer: ReturnType<typeof setTimeout> | null;
+  watchdog: ReturnType<typeof setInterval> | null;
+  lastStartAt: number;
+  partialListener: PluginListenerHandle | null;
+  stateListener: PluginListenerHandle | null;
+}
+
+let continuousSession: ContinuousSession | null = null;
+
+/** زمن مهلة قصير بعد توقّف الكلام قبل إعادة تشغيل المُعرّف، لالتقاط النتيجة النهائية. */
+const CONTINUOUS_RESTART_DELAY_MS = 350;
+/** دورة المراقب الاحتياطي للتأكد من أن المُعرّف ما زال يعمل. */
+const CONTINUOUS_WATCHDOG_MS = 1500;
+
+function combineTranscripts(first: string, second: string): string {
+  return `${first} ${second}`.replace(/\s+/g, ' ').trim();
+}
+
+function emitContinuousText(session: ContinuousSession): void {
+  session.options.onText(combineTranscripts(session.committed, session.sessionText), false);
+}
+
+async function beginNativeListening(): Promise<void> {
+  await SpeechRecognition.start({
+    language: RECOGNITION_LANGUAGE,
+    maxResults: 3,
+    partialResults: true,
+    popup: false,
+  });
+}
+
+async function beginContinuousListening(session: ContinuousSession): Promise<void> {
+  session.restarting = true;
+  try {
+    await beginNativeListening();
+    session.lastStartAt = Date.now();
+  } finally {
+    session.restarting = false;
+  }
+}
+
+/** يثبّت نص المقطع المنتهي ثم يبدأ مقطعًا جديدًا لإكمال التسميع المتّصل. */
+function restartContinuousSession(session: ContinuousSession): void {
+  if (session.stopping || session.restarting || continuousSession !== session) return;
+  session.lastStartAt = Date.now();
+  if (session.sessionText.trim()) {
+    session.committed = combineTranscripts(session.committed, session.sessionText);
+    session.sessionText = '';
+    emitContinuousText(session);
+  }
+  beginContinuousListening(session).catch(() => {
+    if (!session.stopping) session.options.onError?.('speech-restart-failed');
+  });
+}
+
+async function removeHandles(handles: (PluginListenerHandle | null)[]): Promise<void> {
+  for (const handle of handles) {
+    if (handle) {
+      try {
+        await handle.remove();
+      } catch {
+        // تجاهل أخطاء إزالة المستمع.
+      }
+    }
+  }
+}
+
+function clearContinuousTimers(session: ContinuousSession): void {
+  if (session.restartTimer) {
+    clearTimeout(session.restartTimer);
+    session.restartTimer = null;
+  }
+  if (session.watchdog) {
+    clearInterval(session.watchdog);
+    session.watchdog = null;
+  }
+}
+
+async function startNativeContinuous(options: RecitationStartOptions): Promise<void> {
+  const session: ContinuousSession = {
+    options,
+    committed: '',
+    sessionText: '',
+    stopping: false,
+    restarting: false,
+    restartTimer: null,
+    watchdog: null,
+    lastStartAt: 0,
+    partialListener: null,
+    stateListener: null,
+  };
+  continuousSession = session;
+
+  session.partialListener = await SpeechRecognition.addListener('partialResults', (data) => {
+    if (session.stopping) return;
+    session.sessionText = data.matches?.[0] ?? '';
+    emitContinuousText(session);
+  });
+
+  // على أندرويد: يتوقف المُعرّف تلقائيًا بعد كل مقطع صوتي، فنُعيد تشغيله لإكمال التسميع.
+  session.stateListener = await SpeechRecognition.addListener('listeningState', (data) => {
+    if (session.stopping) return;
+    if (data?.status === 'stopped') {
+      // نُبقي المراقب بعيدًا خلال مهلة إعادة التشغيل القصيرة.
+      session.lastStartAt = Date.now();
+      if (session.restartTimer) clearTimeout(session.restartTimer);
+      session.restartTimer = setTimeout(() => {
+        session.restartTimer = null;
+        restartContinuousSession(session);
+      }, CONTINUOUS_RESTART_DELAY_MS);
+    }
+  });
+
+  try {
+    await beginContinuousListening(session);
+  } catch (error) {
+    await removeHandles([session.partialListener, session.stateListener]);
+    session.partialListener = null;
+    session.stateListener = null;
+    if (continuousSession === session) continuousSession = null;
+    throw error instanceof Error ? error : new Error('speech-start-failed');
+  }
+
+  // مراقب احتياطي: إن توقّف المُعرّف دون إطلاق حدث التوقّف، نُعيد تشغيله.
+  session.watchdog = setInterval(() => {
+    if (session.stopping || session.restarting || continuousSession !== session) return;
+    if (Date.now() - session.lastStartAt < CONTINUOUS_WATCHDOG_MS) return;
+    void SpeechRecognition.isListening()
+      .then(({ listening }) => {
+        if (!listening && !session.stopping && continuousSession === session) {
+          restartContinuousSession(session);
+        }
+      })
+      .catch(() => {
+        // تجاهل: قد يفشل الفحص المؤقت.
+      });
+  }, CONTINUOUS_WATCHDOG_MS);
+}
+
 /** هل التطبيق يعمل كتطبيق أصلي (Capacitor)؟ */
 export function isNativeSpeechPlatform(): boolean {
   return Capacitor.isNativePlatform();
@@ -97,17 +250,25 @@ export async function startRecitation(options: RecitationStartOptions): Promise<
   await stopRecitation();
 
   if (Capacitor.isNativePlatform()) {
+    if (options.continuous) {
+      await startNativeContinuous(options);
+      return;
+    }
+
     nativePartialListener = await SpeechRecognition.addListener('partialResults', (data) => {
       const text = data.matches?.[0];
       if (text) options.onText(text, false);
     });
     try {
-      const { matches } = await SpeechRecognition.start({
+      // ملاحظة: عند طلب النتائج الجزئية (partialResults) يحلّ الـplugin النداء دون أي حمولة،
+      // لذا قد تكون القيمة المعادة undefined — لا نستخدم التفكيك المباشر لتفادي استثناء TypeError.
+      const result = await SpeechRecognition.start({
         language: RECOGNITION_LANGUAGE,
         maxResults: 3,
         partialResults: true,
         popup: false,
       });
+      const matches = result?.matches;
       if (matches?.[0]) options.onText(matches[0], true);
     } catch (error) {
       await stopRecitation();
@@ -148,6 +309,18 @@ export async function startRecitation(options: RecitationStartOptions): Promise<
 /** يوقف الاستماع ويحرّر الموارد. */
 export async function stopRecitation(): Promise<void> {
   if (Capacitor.isNativePlatform()) {
+    // إنهاء جلسة التسميع المتّصل ومنع أي إعادة تشغيل مجدولة.
+    if (continuousSession) {
+      const session = continuousSession;
+      continuousSession = null;
+      session.stopping = true;
+      clearContinuousTimers(session);
+      const handles = [session.partialListener, session.stateListener];
+      session.partialListener = null;
+      session.stateListener = null;
+      await removeHandles(handles);
+    }
+
     try {
       const { listening } = await SpeechRecognition.isListening();
       if (listening) await SpeechRecognition.stop();
@@ -157,11 +330,7 @@ export async function stopRecitation(): Promise<void> {
     if (nativePartialListener) {
       const listener = nativePartialListener;
       nativePartialListener = null;
-      try {
-        await listener.remove();
-      } catch {
-        // تجاهل أخطاء إزالة المستمع.
-      }
+      await removeHandles([listener]);
     }
     return;
   }

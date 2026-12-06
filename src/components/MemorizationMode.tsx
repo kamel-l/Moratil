@@ -1,13 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   BookOpen,
-  Check,
+  CheckCircle2,
   Eye,
   EyeOff,
   Headphones,
   LayoutList,
   Loader2,
   Mic,
+  MicOff,
   Pause,
   Play,
   RotateCcw,
@@ -17,7 +19,24 @@ import { Ayah, Reciter, Riwaya, Surah } from '../types/quran';
 import { getAyahPageNumber, getSurahWithAyahs } from '../data/quranData';
 import { SurahMeta } from '../data/quranSurahsList';
 import { getAyahAudioUrl, getRecitersByRiwaya, POPULAR_RECITERS } from '../utils/audioReciters';
-import { removeOpeningBasmalah } from '../utils/arabicUtils';
+import {
+  evaluateRecitation,
+  extractWords,
+  removeOpeningBasmalah,
+  type RecitationEvaluation,
+  type RecitationWordStatus,
+} from '../utils/arabicUtils';
+import {
+  addPointsAndVerses,
+  recordRecitationSession,
+  recordVerseResult,
+} from '../services/storageService';
+import {
+  checkRecitationAvailability,
+  ensureRecitationPermission,
+  startRecitation,
+  stopRecitation,
+} from '../services/speechRecognitionService';
 import { Button, PageHero } from './ui';
 import { RecitationEvaluator } from './RecitationEvaluator';
 
@@ -75,6 +94,20 @@ function splitIntoUnits(ayahs: Ayah[], unitSize: number): Ayah[][] {
     units.push(ayahs.slice(index, index + unitSize));
   }
   return units;
+}
+
+/** ألوان كلمات التسميع حسب حالتها في تقييم المقطع الكامل. */
+const PASSAGE_WORD_CLASS: Record<RecitationWordStatus, string> = {
+  correct: 'text-emerald-700',
+  close: 'text-amber-600 underline decoration-amber-300 decoration-dotted underline-offset-4',
+  wrong: 'text-rose-700 underline decoration-rose-400 decoration-wavy underline-offset-4',
+  missing: 'text-stone-400 line-through decoration-2',
+};
+
+function passageAccuracyTone(accuracy: number): string {
+  if (accuracy >= 90) return 'border-emerald-300 bg-emerald-100 text-emerald-900';
+  if (accuracy >= 70) return 'border-amber-300 bg-amber-100 text-amber-900';
+  return 'border-rose-300 bg-rose-100 text-rose-900';
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -318,6 +351,17 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [pageMetadataError, setPageMetadataError] = useState<string | null>(null);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
+  // ── تسميع المقطع كاملًا: جلسة ميكروفون واحدة ثم تقييم النص كله ──
+  const [passageAvailability, setPassageAvailability] = useState<
+    'checking' | 'available' | 'unavailable'
+  >('checking');
+  const [isRecordingPassage, setIsRecordingPassage] = useState(false);
+  const [passageTranscript, setPassageTranscript] = useState('');
+  const [passageEvaluation, setPassageEvaluation] = useState<RecitationEvaluation | null>(null);
+  const [passageError, setPassageError] = useState<string | null>(null);
+  const passageTranscriptRef = useRef('');
+  const passageStartedAtRef = useRef(0);
+  const passageRecordedRef = useRef(false);
   const audioRef = useRef<HTMLAudioElement>(null);
   // تُطبَّق الآية الابتدائية مرة واحدة فقط عند أول تحميل، حتى لا تعود مع كل تغيير للسورة.
   const initialAyahNumberRef = useRef(initialAyahNumber);
@@ -408,6 +452,14 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
         setHiddenAyahCount(0);
         setIsFullRecitation(false);
         setRevealedAyahs(new Set());
+        // إنهاء أي جلسة تسميع للمقطع عند تبديل السورة أو الرواية
+        void stopRecitation();
+        setIsRecordingPassage(false);
+        setPassageTranscript('');
+        setPassageEvaluation(null);
+        setPassageError(null);
+        passageTranscriptRef.current = '';
+        passageRecordedRef.current = false;
       })
       .catch((error: unknown) => {
         console.error('Unable to load surah for memorization:', error);
@@ -471,9 +523,25 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
         audio.pause();
         audio.removeAttribute('src');
       }
+      void stopRecitation();
     },
     [],
   );
+
+  // فحص توفّر خدمة التعرّف على الكلام لأجل تسميع المقطع كاملًا
+  useEffect(() => {
+    let isMounted = true;
+    checkRecitationAvailability()
+      .then((available) => {
+        if (isMounted) setPassageAvailability(available ? 'available' : 'unavailable');
+      })
+      .catch(() => {
+        if (isMounted) setPassageAvailability('unavailable');
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // ─────── المشتقات ───────
   const surahPages = useMemo<number[]>(() => {
@@ -517,6 +585,17 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
     }
   }, []);
 
+  // إيقاف جلسة تسميع المقطع وتصفير نتيجتها
+  const resetPassageState = useCallback(() => {
+    void stopRecitation();
+    setIsRecordingPassage(false);
+    setPassageTranscript('');
+    setPassageEvaluation(null);
+    setPassageError(null);
+    passageTranscriptRef.current = '';
+    passageRecordedRef.current = false;
+  }, []);
+
   const playAyahs = (ayahs: Ayah[], scope: PlaybackSession['scope']) => {
     if (ayahs.length === 0) return;
     setPlaybackError(null);
@@ -536,6 +615,7 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
 
   const updateAyahRange = (start: number, end: number) => {
     stopPlayback();
+    resetPassageState();
     setStartAyah(start);
     setEndAyah(end);
     setHiddenAyahCount(0);
@@ -545,6 +625,7 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
 
   const updatePageRange = (start: number, end: number) => {
     stopPlayback();
+    resetPassageState();
     setStartPage(start);
     setEndPage(end);
     setHiddenAyahCount(0);
@@ -554,6 +635,7 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
 
   const handleUnitSizeChange = (value: string) => {
     stopPlayback();
+    resetPassageState();
     setHiddenAyahCount(0);
     setIsFullRecitation(false);
     setRevealedAyahs(new Set());
@@ -574,6 +656,82 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
       return next;
     });
   };
+
+  // ─────── تسميع المقطع كاملًا (جلسة ميكروفون واحدة) ───────
+  const handleStartPassageRecitation = useCallback(async () => {
+    stopPlayback();
+    // إخفاء المقطع أثناء التسميع
+    setIsFullRecitation(true);
+    setRevealedAyahs(new Set());
+    if (isPageMode) setDisplayMode('mushaf');
+
+    setPassageError(null);
+    setPassageEvaluation(null);
+    setPassageTranscript('');
+    passageTranscriptRef.current = '';
+
+    const granted = await ensureRecitationPermission();
+    if (!granted) {
+      setPassageError('لم يُمنح إذن الميكروفون. فعّل الإذن من إعدادات الجهاز ثم أعد المحاولة.');
+      return;
+    }
+
+    try {
+      await startRecitation({
+        continuous: true,
+        onText: (text) => {
+          passageTranscriptRef.current = text;
+          setPassageTranscript(text);
+        },
+        onError: () => setPassageError('تعذّر التعرّف على الصوت. حاول مرة أخرى.'),
+      });
+      passageStartedAtRef.current = Date.now();
+      passageRecordedRef.current = false;
+      setIsRecordingPassage(true);
+    } catch {
+      setPassageError('تعذّر تشغيل الميكروفون. تأكّد من دعم الجهاز لخدمة التعرّف على الكلام.');
+      setIsRecordingPassage(false);
+    }
+  }, [isPageMode, stopPlayback]);
+
+  const handleStopPassageRecitation = useCallback(async () => {
+    await stopRecitation();
+    setIsRecordingPassage(false);
+
+    if (selectedAyahs.length === 0) return;
+
+    const expectedText = selectedAyahs.map((ayah) => ayah.text).join(' ');
+    const result = evaluateRecitation(passageTranscriptRef.current, expectedText);
+    setPassageEvaluation(result);
+
+    if (passageRecordedRef.current) return;
+    passageRecordedRef.current = true;
+    const elapsed = Math.max(0, Math.round((Date.now() - passageStartedAtRef.current) / 1000));
+
+    // تسجيل نتيجة كل آية على حدة (بمحاذاة الكلمات بنفس ترتيب المقطع) لخطة المراجعة
+    let cursor = 0;
+    for (const ayah of selectedAyahs) {
+      const wordCount = extractWords(ayah.text).length;
+      const slice = result.words.slice(cursor, cursor + wordCount);
+      cursor += wordCount;
+      const ayahFlawless =
+        wordCount > 0 &&
+        slice.every((word) => word.status === 'correct' || word.status === 'close');
+      const ayahMistakes = slice
+        .filter((word) => word.status === 'wrong' || word.status === 'missing')
+        .map((word) => ({ expectedWord: word.expectedWord, recitedWord: word.recitedWord ?? '' }));
+      recordVerseResult(surahNumber, ayah.numberInSurah, ayahFlawless, ayahMistakes, riwaya);
+    }
+
+    addPointsAndVerses(
+      result.isFlawless ? 10 : 4,
+      selectedAyahs.length,
+      elapsed,
+      result.accuracy,
+    );
+    recordRecitationSession();
+    onProgressRecorded?.();
+  }, [onProgressRecorded, riwaya, selectedAyahs, surahNumber]);
 
   const activeScope = playbackSession?.scope ?? null;
   const activeUnitStart = activeScope === 'unit' ? playbackSession?.ayahNumbers[0] : undefined;
@@ -1071,21 +1229,29 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
                   <h2 className="font-bold">تسميع المقطع كاملًا</h2>
                 </div>
                 <p className="mt-1 text-sm leading-6 text-emerald-900/80">
-                  أخفِ المقطع وحاول تسميعه من ذاكرتك، ثم اكشف الآيات لمراجعة حفظك.
+                  اضغط «ابدأ التسميع الكامل» فيُفتح الميكروفون مرة واحدة ويسرد المقطع كاملًا من
+                  ذاكرتك متواصلًا، ثم يُقيَّم النص دفعة واحدة.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button
-                  icon={<Check className="h-4 w-4" />}
-                  onClick={() => {
-                    stopPlayback();
-                    setIsFullRecitation(true);
-                    setRevealedAyahs(new Set());
-                    if (isPageMode) setDisplayMode('mushaf');
-                  }}
-                >
-                  ابدأ التسميع الكامل
-                </Button>
+                {isRecordingPassage ? (
+                  <Button
+                    variant="danger"
+                    icon={<MicOff className="h-4 w-4" />}
+                    onClick={() => void handleStopPassageRecitation()}
+                  >
+                    <span className="mr-1 inline-block h-2 w-2 animate-pulse rounded-full bg-white" />
+                    أوقف وقايّم
+                  </Button>
+                ) : (
+                  <Button
+                    icon={<Mic className="h-4 w-4" />}
+                    onClick={() => void handleStartPassageRecitation()}
+                    disabled={passageAvailability !== 'available'}
+                  >
+                    {passageEvaluation ? 'أعد تسميع المقطع' : 'ابدأ التسميع الكامل'}
+                  </Button>
+                )}
                 <Button
                   variant="secondary"
                   icon={
@@ -1095,6 +1261,7 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
                       <Play className="h-4 w-4" />
                     )
                   }
+                  disabled={isRecordingPassage}
                   onClick={() => {
                     if (activeScope === 'passage') stopPlayback();
                     else playAyahs(selectedAyahs, 'passage');
@@ -1104,11 +1271,97 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
                 </Button>
               </div>
             </div>
+
+            {passageAvailability === 'unavailable' && (
+              <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-6 text-amber-900">
+                التسميع الصوتي غير متاح على هذا الجهاز. ثبّت تطبيق الجوال وتأكّد من دعم خدمة التعرّف
+                على الكلام بالعربية.
+              </p>
+            )}
+            {passageError && (
+              <p
+                className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-6 text-rose-800"
+                role="alert"
+              >
+                {passageError}
+              </p>
+            )}
+
+            {isRecordingPassage && (
+              <div
+                className="mt-4 rounded-xl border border-emerald-200 bg-white/70 p-3"
+                aria-live="polite"
+              >
+                {passageTranscript ? (
+                  <p dir="rtl" className="font-quran text-lg leading-8 text-stone-800">
+                    {passageTranscript}
+                  </p>
+                ) : (
+                  <p className="flex items-center gap-2 text-sm text-emerald-900/70">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    جارٍ الاستماع… سمّع المقطع كاملًا من ذاكرتك دون توقف.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {passageEvaluation && !isRecordingPassage && (
+              <div className="mt-4 space-y-3">
+                <div
+                  className={`rounded-2xl border p-4 ${passageAccuracyTone(passageEvaluation.accuracy)}`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-semibold opacity-80">دقة تسميع المقطع</p>
+                      <p className="text-3xl font-bold">
+                        {arabicDigits(passageEvaluation.accuracy)}٪
+                      </p>
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1 text-xs font-bold">
+                      {passageEvaluation.isFlawless ? (
+                        <>
+                          <CheckCircle2 className="h-4 w-4" />
+                          تسميع متقن
+                        </>
+                      ) : (
+                        'يحتاج مراجعة'
+                      )}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-[#a08750] bg-[#fdfaf0] p-4">
+                  <p dir="rtl" className="font-quran text-xl leading-[2.4] text-stone-900">
+                    {passageEvaluation.words.map((word, wordIndex) => (
+                      <span key={wordIndex} className={PASSAGE_WORD_CLASS[word.status]}>
+                        {word.expectedWord}{' '}
+                      </span>
+                    ))}
+                  </p>
+                </div>
+
+                {passageEvaluation.mistakes.length > 0 && (
+                  <ul className="space-y-1.5 rounded-xl border border-rose-100 bg-rose-50/60 p-3 text-xs text-rose-900">
+                    {passageEvaluation.mistakes.map((mistake, mistakeIndex) => (
+                      <li key={mistakeIndex} className="flex items-start gap-2">
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-500" />
+                        <span>
+                          توقّعنا «{mistake.expectedWord}»
+                          {mistake.recitedWord ? ` لكن سُمع «${mistake.recitedWord}»` : ' ولم تُسمع'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
             {(isFullRecitation || hiddenAyahCount > 0) && (
               <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-emerald-200 pt-4">
                 <button
                   type="button"
                   onClick={() => {
+                    resetPassageState();
                     setIsFullRecitation(false);
                     setHiddenAyahCount(0);
                     setRevealedAyahs(new Set());
