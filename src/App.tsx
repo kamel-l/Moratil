@@ -22,6 +22,9 @@ const StatsDashboard = lazy(() =>
 const MemorizationMode = lazy(() =>
   import('./components/MemorizationMode').then((module) => ({ default: module.MemorizationMode })),
 );
+const QuranReader = lazy(() =>
+  import('./components/QuranReader').then((module) => ({ default: module.QuranReader })),
+);
 const AudioPlayerBar = lazy(() =>
   import('./components/AudioPlayerBar').then((module) => ({ default: module.AudioPlayerBar })),
 );
@@ -175,7 +178,10 @@ export default function App() {
 
 function TabLoadingFallback() {
   return (
-    <div className="flex flex-1 min-h-0 items-center justify-center gap-3 text-gold-300" role="status">
+    <div
+      className="flex flex-1 min-h-0 items-center justify-center gap-3 text-gold-300"
+      role="status"
+    >
       <span className="h-5 w-5 animate-spin rounded-full border-2 border-gold-400 border-t-transparent" />
       جارٍ تحميل الصفحة...
     </div>
@@ -428,6 +434,12 @@ function AuthenticatedApp({
       className={`bg-jade-950 text-white font-sans selection:bg-gold-400/25 h-[100dvh] flex flex-col overflow-hidden ${
         riwaya === 'warsh' ? 'riwaya-warsh' : ''
       }`}
+      style={{
+        // التطبيق يعمل بنمط Edge-to-Edge: نُبقي الواجهة خارج شريط الحالة وشريط التنقل
+        // حتى لا يبتلع النظام أحداث اللمس على العناصر العلوية والسفلية.
+        paddingTop: 'env(safe-area-inset-top, 0px)',
+        paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+      }}
     >
       <div className="shrink-0">
         <Navbar
@@ -465,6 +477,10 @@ function AuthenticatedApp({
               onOpenReview={() => setCurrentTab('revision')}
               onOpenStats={() => setCurrentTab('stats')}
             />
+          )}
+
+          {currentTab === 'quran' && (
+            <QuranReader riwaya={riwaya} allSurahs={surahsForRiwaya} />
           )}
 
           {currentTab === 'memorize' && (

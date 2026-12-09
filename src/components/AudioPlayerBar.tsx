@@ -110,7 +110,8 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
     if (!audio) return;
 
     const handleTimeUpdate = () => setCurrentTime(audio.currentTime);
-    const handleLoadedMetadata = () => setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
+    const handleLoadedMetadata = () =>
+      setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
 
     audio.addEventListener('timeupdate', handleTimeUpdate);
     audio.addEventListener('loadedmetadata', handleLoadedMetadata);
@@ -180,7 +181,8 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
 
       {isOpen && (
         <div
-          className="fixed bottom-0 left-0 right-0 z-50 border-t border-stone-800 bg-stone-900/95 p-3 text-white shadow-2xl backdrop-blur-md motion-safe:animate-[slide-up_180ms_ease-out] sm:p-4"
+          className="fixed bottom-0 left-0 right-0 z-50 border-t border-stone-800 bg-stone-900/95 px-3 pt-3 text-white shadow-2xl backdrop-blur-md motion-safe:animate-[slide-up_180ms_ease-out] sm:px-4 sm:pt-4"
+          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 0.75rem)' }}
           role="region"
           aria-label="مشغل التلاوة"
         >
@@ -206,7 +208,10 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                         سورة {currentSurah.name} (آية {currentAyahNumber})
                       </span>
                       <ChevronDown
-                        className={cn('h-3.5 w-3.5 transition-transform', showSurahPicker && 'rotate-180')}
+                        className={cn(
+                          'h-3.5 w-3.5 transition-transform',
+                          showSurahPicker && 'rotate-180',
+                        )}
                       />
                     </button>
                     {selectedReciter.hasTeacherStyle && (
@@ -226,7 +231,10 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                   >
                     <span>القارئ: {selectedReciter.name}</span>
                     <ChevronDown
-                      className={cn('h-3.5 w-3.5 transition-transform', showReciterPicker && 'rotate-180')}
+                      className={cn(
+                        'h-3.5 w-3.5 transition-transform',
+                        showReciterPicker && 'rotate-180',
+                      )}
                     />
                   </button>
                 </div>
@@ -271,11 +279,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
                   className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg transition-transform hover:bg-emerald-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 active:scale-95"
                   aria-label={isPlaying ? 'إيقاف مؤقت' : 'تشغيل التلاوة'}
                 >
-                  {isPlaying ? (
-                    <Pause className="h-5 w-5" />
-                  ) : (
-                    <Play className="mr-0.5 h-5 w-5" />
-                  )}
+                  {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="mr-0.5 h-5 w-5" />}
                 </button>
 
                 <button

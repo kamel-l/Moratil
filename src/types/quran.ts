@@ -100,4 +100,4 @@ export interface Badge {
   unlockedAt?: string;
 }
 
-export type AppTab = 'home' | 'memorize' | 'revision' | 'stats';
+export type AppTab = 'home' | 'quran' | 'memorize' | 'revision' | 'stats';

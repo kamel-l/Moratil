@@ -31,7 +31,10 @@ function getAuthErrorMessage(error: unknown): string {
   if (message.includes('Email not confirmed')) {
     return 'أكد بريدك الإلكتروني من الرابط الذي أرسلناه إليك قبل تسجيل الدخول.';
   }
-  if (message.toLowerCase().includes('rate limit') || message.toLowerCase().includes('too many requests')) {
+  if (
+    message.toLowerCase().includes('rate limit') ||
+    message.toLowerCase().includes('too many requests')
+  ) {
     return 'محاولات كثيرة. يرجى الانتظار قليلًا ثم المحاولة مجددًا.';
   }
   if (message.toLowerCase().includes('fetch')) {
@@ -71,6 +74,10 @@ export function LoginScreen({ authError, onBack }: LoginScreenProps) {
     <main
       dir="rtl"
       className="relative isolate min-h-screen overflow-hidden bg-jade-950 p-4 text-white flex items-center justify-center"
+      style={{
+        paddingTop: 'calc(env(safe-area-inset-top, 0px) + 1rem)',
+        paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1rem)',
+      }}
     >
       <div
         aria-hidden="true"
@@ -133,7 +140,9 @@ export function LoginScreen({ authError, onBack }: LoginScreenProps) {
               <p className="font-bold">يلزم إعداد Supabase لتفعيل تسجيل الدخول.</p>
               <p className="mt-1">أضف القيم التالية إلى ملف .env.local:</p>
               <ul dir="ltr" className="mt-2 list-inside list-disc text-xs text-amber-100/80">
-                {missingSupabaseConfig.map((key) => <li key={key}>{key}</li>)}
+                {missingSupabaseConfig.map((key) => (
+                  <li key={key}>{key}</li>
+                ))}
               </ul>
             </div>
           )}

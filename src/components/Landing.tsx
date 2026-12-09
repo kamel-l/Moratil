@@ -41,14 +41,12 @@ const FEATURES = [
   {
     icon: BookOpen,
     title: 'التفسير الميسّر',
-    description:
-      'المصحف كاملاً مع التفسير الميسّر ومعاني الكلمات، لتدبّر المعنى قبل الحفظ.',
+    description: 'المصحف كاملاً مع التفسير الميسّر ومعاني الكلمات، لتدبّر المعنى قبل الحفظ.',
   },
   {
     icon: Trophy,
     title: 'تحديات الأصدقاء',
-    description:
-      'لوحة صدارة ومسابقات حفظ يومية تنافس فيها أصدقاءك وتتحفّز لبلوغ المراتب الأولى.',
+    description: 'لوحة صدارة ومسابقات حفظ يومية تنافس فيها أصدقاءك وتتحفّز لبلوغ المراتب الأولى.',
   },
   {
     icon: BarChart3,
@@ -59,8 +57,7 @@ const FEATURES = [
   {
     icon: Sparkles,
     title: 'نقاط وأوسمة تحفيزية',
-    description:
-      'نظام حسنات وأوسمة يحتفل بإنجازك اليومي ويُبقي التزامك مستمرًا.',
+    description: 'نظام حسنات وأوسمة يحتفل بإنجازك اليومي ويُبقي التزامك مستمرًا.',
   },
 ];
 
@@ -128,21 +125,32 @@ export const Landing: React.FC<LandingProps> = ({ onEnter }) => {
         };
 
   return (
-    <div className="min-h-screen bg-jade-950 text-white overflow-x-hidden">
+    <div
+      className="min-h-screen bg-jade-950 text-white overflow-x-hidden"
+      style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+    >
       {/* En-tête */}
-      <header className="sticky top-0 z-50 border-b border-white/10 backdrop-blur-md bg-jade-950/70">
+      <header
+        className="sticky top-0 z-50 border-b border-white/10 backdrop-blur-md bg-jade-950/70"
+        style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gold-400 text-jade-950 flex items-center justify-center font-bold text-xl sm:text-2xl shadow-lg shadow-gold-500/20 font-display">
               مُ
             </div>
             <div>
-              <div className="font-bold text-lg sm:text-xl font-display tracking-tight">مُرتِّل</div>
+              <div className="font-bold text-lg sm:text-xl font-display tracking-tight">
+                مُرتِّل
+              </div>
               <p className="text-[11px] text-jade-200/70 -mt-0.5">القرآن الذكي</p>
             </div>
           </div>
 
-          <nav className="hidden md:flex items-center gap-8 text-sm text-jade-100/80" aria-label="التنقّل الرئيسي">
+          <nav
+            className="hidden md:flex items-center gap-8 text-sm text-jade-100/80"
+            aria-label="التنقّل الرئيسي"
+          >
             <a href="#features" className="hover:text-gold-300 transition-colors">
               المزايا
             </a>
@@ -200,8 +208,8 @@ export const Landing: React.FC<LandingProps> = ({ onEnter }) => {
               {...heroItem(0.16)}
               className="text-base sm:text-lg text-jade-100/80 leading-relaxed max-w-xl mx-auto lg:mx-0"
             >
-              مُرتِّل منصّة ذكية تجمع التسميع الصوتي مع التصحيح الفوري، وخطط التكرار المتباعد
-              لتثبيت الحفظ، والتفسير الميسّر، وتحديات الأصدقاء — في تجربة واحدة سلسة.
+              مُرتِّل منصّة ذكية تجمع التسميع الصوتي مع التصحيح الفوري، وخطط التكرار المتباعد لتثبيت
+              الحفظ، والتفسير الميسّر، وتحديات الأصدقاء — في تجربة واحدة سلسة.
             </motion.p>
 
             <motion.div
@@ -449,7 +457,10 @@ export const Landing: React.FC<LandingProps> = ({ onEnter }) => {
       </section>
 
       {/* Appel à l'action final */}
-      <section id="cta" className="relative isolate overflow-hidden bg-brand-gradient py-20 sm:py-24">
+      <section
+        id="cta"
+        className="relative isolate overflow-hidden bg-brand-gradient py-20 sm:py-24"
+      >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 opacity-[0.06]"
@@ -461,9 +472,7 @@ export const Landing: React.FC<LandingProps> = ({ onEnter }) => {
           }}
         />
         <Reveal className="relative max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
-          <h2 className="font-display text-3xl sm:text-4xl font-bold">
-            ابدأ رحلة حفظك اليوم
-          </h2>
+          <h2 className="font-display text-3xl sm:text-4xl font-bold">ابدأ رحلة حفظك اليوم</h2>
           <p className="text-jade-100/80 leading-relaxed">
             انضم إلى مُرتِّل وحوّل حفظك إلى عادة يومية متقنة بمساعدة التصحيح الصوتي والتكرار
             المتباعد.

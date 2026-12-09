@@ -62,6 +62,11 @@ export function Modal({
   return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 p-4 backdrop-blur-xs motion-safe:animate-[fade-in_150ms_ease-out]"
+      style={{
+        // احترام المناطق الآمنة في نمط Edge-to-Edge حتى لا تختفي أزرار النافذة تحت شرائط النظام.
+        paddingTop: 'calc(env(safe-area-inset-top, 0px) + 1rem)',
+        paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1rem)',
+      }}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -102,7 +107,9 @@ export function Modal({
           </IconButton>
         </header>
 
-        <div className={cn('flex-1 overflow-y-auto px-5 py-5 sm:px-6', bodyClassName)}>{children}</div>
+        <div className={cn('flex-1 overflow-y-auto px-5 py-5 sm:px-6', bodyClassName)}>
+          {children}
+        </div>
 
         {footer && (
           <footer className="flex items-center justify-end gap-2 border-t border-stone-100 bg-stone-50/60 px-5 py-4 sm:px-6">

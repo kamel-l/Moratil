@@ -8,10 +8,13 @@ import {
   Headphones,
   LayoutList,
   Loader2,
+  Maximize2,
   Mic,
   MicOff,
+  Minimize2,
   Pause,
   Play,
+  Repeat,
   RotateCcw,
   Volume2,
 } from 'lucide-react';
@@ -38,6 +41,7 @@ import {
   stopRecitation,
 } from '../services/speechRecognitionService';
 import { Button, PageHero } from './ui';
+import { FitPageToHeight } from './ui/FitPageToHeight';
 import { RecitationEvaluator } from './RecitationEvaluator';
 
 // ═══════════════════════════════════════════════════════════════
@@ -110,6 +114,11 @@ function passageAccuracyTone(accuracy: number): string {
   return 'border-rose-300 bg-rose-100 text-rose-900';
 }
 
+/** عتبة الدقة التي يُعدّ عندها التسميع متقنًا في «التكرار الذكي». */
+const SMART_REPEAT_TARGET = 90;
+/** الحد الأعلى لمحاولات التسميع في «التكرار الذكي» حتى لا تطول الجلسة بلا نهاية. */
+const SMART_REPEAT_MAX_ATTEMPTS = 5;
+
 // ═══════════════════════════════════════════════════════════════
 // صفحة مصحف كاملة
 // ═══════════════════════════════════════════════════════════════
@@ -171,7 +180,7 @@ const MushafPage: React.FC<MushafPageProps> = ({
               dir="rtl"
               className="font-quran text-stone-900"
               style={{
-                fontSize: '1.3rem',
+                fontSize: 'var(--mushaf-font, 1.3rem)',
                 lineHeight: 2.35,
                 textAlign: 'justify',
                 textAlignLast: 'center',
@@ -346,6 +355,8 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
   const [isFullRecitation, setIsFullRecitation] = useState(false);
   const [revealedAyahs, setRevealedAyahs] = useState<Set<number>>(() => new Set());
   const [displayMode, setDisplayMode] = useState<DisplayMode>('mushaf');
+  const [isPageImmersive, setIsPageImmersive] = useState(false);
+  const immersiveMeasureRef = useRef<HTMLElement | null>(null);
   const [playbackSession, setPlaybackSession] = useState<PlaybackSession | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -359,6 +370,12 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
   const [passageTranscript, setPassageTranscript] = useState('');
   const [passageEvaluation, setPassageEvaluation] = useState<RecitationEvaluation | null>(null);
   const [passageError, setPassageError] = useState<string | null>(null);
+  // ── التكرار الذكي حتى الإتقان: حلقة تسميع تتوقف تلقائيًا عند بلوغ الدقة ──
+  const [isSmartRepeat, setIsSmartRepeat] = useState(false);
+  const [passageAttempt, setPassageAttempt] = useState(0);
+  const [smartRepeatStatus, setSmartRepeatStatus] = useState<
+    'idle' | 'countdown' | 'mastered' | 'exhausted'
+  >('idle');
   const passageTranscriptRef = useRef('');
   const passageStartedAtRef = useRef(0);
   const passageRecordedRef = useRef(false);
@@ -574,6 +591,11 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
   const maxAyah = surah?.ayahs.length ?? 1;
   const isPageMode = unitSize === 'page';
 
+  // وضع الشاشة الكاملة متاح لعرض الصفحات فقط؛ نخرج منه تلقائيًا عند تغيير الوحدة.
+  useEffect(() => {
+    if (!isPageMode) setIsPageImmersive(false);
+  }, [isPageMode]);
+
   // ─────── إجراءات ───────
   const stopPlayback = useCallback(() => {
     setPlaybackSession(null);
@@ -592,6 +614,8 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
     setPassageTranscript('');
     setPassageEvaluation(null);
     setPassageError(null);
+    setPassageAttempt(0);
+    setSmartRepeatStatus('idle');
     passageTranscriptRef.current = '';
     passageRecordedRef.current = false;
   }, []);
@@ -669,6 +693,7 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
     setPassageEvaluation(null);
     setPassageTranscript('');
     passageTranscriptRef.current = '';
+    setSmartRepeatStatus('idle');
 
     const granted = await ensureRecitationPermission();
     if (!granted) {
@@ -704,6 +729,17 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
     const result = evaluateRecitation(passageTranscriptRef.current, expectedText);
     setPassageEvaluation(result);
 
+    // ── التكرار الذكي حتى الإتقان: بدل عدد ثابت، تُكرَّر محاولة التسميع تلقائيًا
+    // حتى بلوغ العتبة المطلوبة أو استنفاد الحد الأقصى للمحاولات. ──
+    const reachedTarget = result.accuracy >= SMART_REPEAT_TARGET;
+    const canRetry = passageAttempt < SMART_REPEAT_MAX_ATTEMPTS;
+    const shouldRepeat = isSmartRepeat && !reachedTarget && canRetry;
+    if (isSmartRepeat) {
+      setSmartRepeatStatus(reachedTarget ? 'mastered' : shouldRepeat ? 'countdown' : 'exhausted');
+    }
+    // داخل الحلقة لا نسجّل التقدّم إلا في المحاولة الأخيرة (إتقان أو نفاد المحاولات).
+    if (shouldRepeat) return;
+
     if (passageRecordedRef.current) return;
     passageRecordedRef.current = true;
     const elapsed = Math.max(0, Math.round((Date.now() - passageStartedAtRef.current) / 1000));
@@ -723,18 +759,87 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
       recordVerseResult(surahNumber, ayah.numberInSurah, ayahFlawless, ayahMistakes, riwaya);
     }
 
-    addPointsAndVerses(
-      result.isFlawless ? 10 : 4,
-      selectedAyahs.length,
-      elapsed,
-      result.accuracy,
-    );
+    addPointsAndVerses(result.isFlawless ? 10 : 4, selectedAyahs.length, elapsed, result.accuracy);
     recordRecitationSession();
     onProgressRecorded?.();
-  }, [onProgressRecorded, riwaya, selectedAyahs, surahNumber]);
+  }, [isSmartRepeat, onProgressRecorded, passageAttempt, riwaya, selectedAyahs, surahNumber]);
+
+  // ── يعيد تشغيل محاولة التسميع تلقائيًا بعد مهلة قصيرة داخل «التكرار الذكي» ──
+  useEffect(() => {
+    if (smartRepeatStatus !== 'countdown') return;
+    const timer = window.setTimeout(() => {
+      setPassageAttempt((previous) => previous + 1);
+      void handleStartPassageRecitation();
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [smartRepeatStatus, handleStartPassageRecitation]);
 
   const activeScope = playbackSession?.scope ?? null;
   const activeUnitStart = activeScope === 'unit' ? playbackSession?.ayahNumbers[0] : undefined;
+
+  // بطاقات صفحات المصحف؛ تُستخدم في العرض العادي وفي وضع الشاشة الكاملة.
+  const renderPageCards = (measureRef?: React.RefObject<HTMLElement | null>): React.ReactNode => {
+    if (!surah) return null;
+    return pageGroups.map(([pageNumber, pageAyahs]) => {
+      const isPagePlaying =
+        activeScope === 'unit' && activeUnitStart === pageAyahs[0].numberInSurah;
+      return (
+        <FitPageToHeight
+          key={pageNumber}
+          className="w-full shrink-0 snap-center"
+          measureRef={measureRef}
+          reservePx={measureRef ? 40 : 48}
+        >
+          {() => (
+            <article className="rounded-2xl border border-stone-200 bg-white p-3 shadow-xs sm:p-4">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-amber-300 bg-amber-50 text-[11px] font-bold text-amber-800">
+                    {arabicDigits(pageNumber)}
+                  </span>
+                  <h3 className="text-sm font-bold text-emerald-900">
+                    صفحة {arabicDigits(pageNumber)}
+                    <span className="mr-2 font-normal text-stone-500">
+                      الآيات {pageAyahs[0].numberInSurah.toLocaleString('ar-EG')}–
+                      {pageAyahs[pageAyahs.length - 1].numberInSurah.toLocaleString('ar-EG')}
+                    </span>
+                  </h3>
+                </div>
+                <Button
+                  size="sm"
+                  variant={isPagePlaying ? 'danger' : 'primary'}
+                  icon={
+                    isPagePlaying ? (
+                      <Pause className="h-4 w-4" />
+                    ) : (
+                      <Headphones className="h-4 w-4" />
+                    )
+                  }
+                  onClick={() => {
+                    if (isPagePlaying) stopPlayback();
+                    else playAyahs(pageAyahs, 'unit');
+                  }}
+                  aria-label={isPagePlaying ? 'إيقاف التلاوة' : `استماع إلى صفحة ${pageNumber}`}
+                >
+                  {isPagePlaying ? 'إيقاف' : 'استمع للصفحة'}
+                </Button>
+              </div>
+
+              <MushafPage
+                ayahs={pageAyahs}
+                pageNumber={pageNumber}
+                surahNumber={surah.number}
+                surahName={surah.name}
+                isFullRecitation={isFullRecitation}
+                revealedAyahs={revealedAyahs}
+                onToggleAyah={toggleRevealedAyah}
+              />
+            </article>
+          )}
+        </FitPageToHeight>
+      );
+    });
+  };
 
   // ═══════════════════════════════════════════════════════════
   // الواجهة
@@ -1006,82 +1111,43 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
               )}
 
               {isPageMode && (
-                <div className="inline-flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900">
-                  <BookOpen className="h-3.5 w-3.5" />
-                  <span>وضع صفحة كاملة</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900">
+                    <BookOpen className="h-3.5 w-3.5" />
+                    <span>وضع صفحة كاملة</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsPageImmersive(true)}
+                    className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-900 transition-colors hover:bg-emerald-100"
+                  >
+                    <Maximize2 className="h-4 w-4" />
+                    ملء الشاشة
+                  </button>
                 </div>
               )}
             </div>
 
             {isPageMode ? (
-              <div className="space-y-6">
-                {pageMetadataError ? (
-                  <p
-                    className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900"
-                    role="alert"
-                  >
-                    {pageMetadataError}
+              <>
+                <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2">
+                  {pageMetadataError ? (
+                    <p
+                      className="w-full shrink-0 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900"
+                      role="alert"
+                    >
+                      {pageMetadataError}
+                    </p>
+                  ) : (
+                    renderPageCards()
+                  )}
+                </div>
+                {!pageMetadataError && pageGroups.length > 1 && (
+                  <p className="mt-3 text-center text-[11px] font-medium text-stone-500">
+                    اسحب يمينًا ويسارًا للتنقل بين الصفحات ({arabicDigits(pageGroups.length)} صفحات)
                   </p>
-                ) : (
-                  pageGroups.map(([pageNumber, pageAyahs]) => {
-                    const isPagePlaying =
-                      activeScope === 'unit' && activeUnitStart === pageAyahs[0].numberInSurah;
-                    return (
-                      <article
-                        key={pageNumber}
-                        className="rounded-2xl border border-stone-200 bg-white p-3 shadow-xs sm:p-4"
-                      >
-                        <div className="mb-3 flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-amber-300 bg-amber-50 text-[11px] font-bold text-amber-800">
-                              {arabicDigits(pageNumber)}
-                            </span>
-                            <h3 className="text-sm font-bold text-emerald-900">
-                              صفحة {arabicDigits(pageNumber)}
-                              <span className="mr-2 font-normal text-stone-500">
-                                الآيات {pageAyahs[0].numberInSurah.toLocaleString('ar-EG')}–
-                                {pageAyahs[pageAyahs.length - 1].numberInSurah.toLocaleString(
-                                  'ar-EG',
-                                )}
-                              </span>
-                            </h3>
-                          </div>
-                          <Button
-                            size="sm"
-                            variant={isPagePlaying ? 'danger' : 'primary'}
-                            icon={
-                              isPagePlaying ? (
-                                <Pause className="h-4 w-4" />
-                              ) : (
-                                <Headphones className="h-4 w-4" />
-                              )
-                            }
-                            onClick={() => {
-                              if (isPagePlaying) stopPlayback();
-                              else playAyahs(pageAyahs, 'unit');
-                            }}
-                            aria-label={
-                              isPagePlaying ? 'إيقاف التلاوة' : `استماع إلى صفحة ${pageNumber}`
-                            }
-                          >
-                            {isPagePlaying ? 'إيقاف' : 'استمع للصفحة'}
-                          </Button>
-                        </div>
-
-                        <MushafPage
-                          ayahs={pageAyahs}
-                          pageNumber={pageNumber}
-                          surahNumber={surah.number}
-                          surahName={surah.name}
-                          isFullRecitation={isFullRecitation}
-                          revealedAyahs={revealedAyahs}
-                          onToggleAyah={toggleRevealedAyah}
-                        />
-                      </article>
-                    );
-                  })
                 )}
-              </div>
+              </>
             ) : isFullRecitation && displayMode === 'mushaf' ? (
               <article className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs sm:p-5">
                 <div className="mb-3 flex items-center justify-between gap-3">
@@ -1246,7 +1312,10 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
                 ) : (
                   <Button
                     icon={<Mic className="h-4 w-4" />}
-                    onClick={() => void handleStartPassageRecitation()}
+                    onClick={() => {
+                      setPassageAttempt(1);
+                      void handleStartPassageRecitation();
+                    }}
                     disabled={passageAvailability !== 'available'}
                   >
                     {passageEvaluation ? 'أعد تسميع المقطع' : 'ابدأ التسميع الكامل'}
@@ -1271,6 +1340,67 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
                 </Button>
               </div>
             </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={isSmartRepeat}
+                onClick={() => {
+                  setIsSmartRepeat((previous) => !previous);
+                  setPassageAttempt(0);
+                  setSmartRepeatStatus('idle');
+                }}
+                className={`inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-xs font-bold transition-colors ${
+                  isSmartRepeat
+                    ? 'border-emerald-400 bg-emerald-100 text-emerald-900'
+                    : 'border-emerald-200 bg-white/70 text-emerald-800 hover:bg-white'
+                }`}
+              >
+                <Repeat className="h-4 w-4" />
+                التكرار الذكي حتى الإتقان
+                <span className="font-normal opacity-80">
+                  {arabicDigits(SMART_REPEAT_TARGET)}٪ · حتى{' '}
+                  {arabicDigits(SMART_REPEAT_MAX_ATTEMPTS)} محاولات
+                </span>
+              </button>
+              {isSmartRepeat && passageAttempt > 0 && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-900">
+                  المحاولة {arabicDigits(Math.min(passageAttempt, SMART_REPEAT_MAX_ATTEMPTS))} من{' '}
+                  {arabicDigits(SMART_REPEAT_MAX_ATTEMPTS)}
+                </span>
+              )}
+            </div>
+
+            {isSmartRepeat && smartRepeatStatus === 'countdown' && (
+              <p
+                className="mt-3 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-6 text-amber-900"
+                aria-live="polite"
+              >
+                <Loader2 className="h-4 w-4 animate-spin" />
+                لم تبلغ {arabicDigits(SMART_REPEAT_TARGET)}٪ بعد. استعد… تبدأ المحاولة التالية
+                تلقائيًا.
+              </p>
+            )}
+            {isSmartRepeat && smartRepeatStatus === 'mastered' && (
+              <p
+                className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-100 p-3 text-xs leading-6 font-semibold text-emerald-900"
+                aria-live="polite"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                أُتقن التسميع في المحاولة {arabicDigits(passageAttempt)} بعد بلوغ{' '}
+                {arabicDigits(SMART_REPEAT_TARGET)}٪. أوقفنا التكرار تلقائيًا.
+              </p>
+            )}
+            {isSmartRepeat && smartRepeatStatus === 'exhausted' && (
+              <p
+                className="mt-3 flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-100 p-3 text-xs leading-6 font-semibold text-amber-900"
+                aria-live="polite"
+              >
+                <AlertTriangle className="h-4 w-4" />
+                بلغت الحد الأقصى ({arabicDigits(SMART_REPEAT_MAX_ATTEMPTS)} محاولات) دون الوصول إلى{' '}
+                {arabicDigits(SMART_REPEAT_TARGET)}٪. راجع المقطع ثم أعد المحاولة.
+              </p>
+            )}
 
             {passageAvailability === 'unavailable' && (
               <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-6 text-amber-900">
@@ -1347,7 +1477,9 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
                         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-500" />
                         <span>
                           توقّعنا «{mistake.expectedWord}»
-                          {mistake.recitedWord ? ` لكن سُمع «${mistake.recitedWord}»` : ' ولم تُسمع'}
+                          {mistake.recitedWord
+                            ? ` لكن سُمع «${mistake.recitedWord}»`
+                            : ' ولم تُسمع'}
                         </span>
                       </li>
                     ))}
@@ -1396,6 +1528,67 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
         >
           {playbackError}
         </p>
+      )}
+
+      {/* وضع الشاشة الكاملة لعرض الصفحات: يخفي كل العناصر المحيطة لإتاحة أكبر مساحة وخط أوضح. */}
+      {isPageMode && isPageImmersive && surah && !isLoading && (
+        <div
+          className="fixed inset-0 z-50 flex flex-col bg-stone-100"
+          dir="rtl"
+          style={{
+            // التطبيق يعمل بنمط Edge-to-Edge، لذا نُزيح المحتوى بعيدًا عن شريط الحالة
+            // وشريط التنقل حتى لا يبتلع النظام لمس زر «خروج».
+            paddingTop: 'env(safe-area-inset-top, 0px)',
+            paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+          }}
+        >
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-stone-200 bg-white px-3 py-2">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-amber-300 bg-amber-50 text-[11px] font-bold text-amber-800">
+                {arabicDigits(pageGroups.length)}
+              </span>
+              <div className="leading-tight">
+                <p className="text-sm font-bold text-emerald-900">سورة {surah.name}</p>
+                <p className="text-[11px] text-stone-500">
+                  الصفحات {arabicDigits(startPage)}–{arabicDigits(endPage)}
+                </p>
+              </div>
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={<Minimize2 className="h-4 w-4" />}
+              onClick={() => setIsPageImmersive(false)}
+            >
+              خروج
+            </Button>
+          </div>
+
+          <div
+            ref={(el) => {
+              immersiveMeasureRef.current = el;
+            }}
+            className="flex-1 min-h-0 overflow-y-auto px-2 py-2"
+          >
+            <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2">
+              {pageMetadataError ? (
+                <p
+                  className="w-full shrink-0 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900"
+                  role="alert"
+                >
+                  {pageMetadataError}
+                </p>
+              ) : (
+                renderPageCards(immersiveMeasureRef)
+              )}
+            </div>
+            {!pageMetadataError && pageGroups.length > 1 && (
+              <p className="mt-2 text-center text-[11px] font-medium text-stone-500">
+                اسحب يمينًا ويسارًا للتنقل بين الصفحات
+              </p>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

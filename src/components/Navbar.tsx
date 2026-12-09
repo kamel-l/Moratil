@@ -2,6 +2,7 @@ import React from 'react';
 import {
   AlertTriangle,
   BarChart3,
+  BookOpen,
   CalendarClock,
   Cloud,
   CloudOff,
@@ -21,6 +22,7 @@ import { cn } from '../utils/cn';
 
 const NAV_ITEMS: { id: AppTab; label: string; icon: typeof House }[] = [
   { id: 'home', label: 'الرئيسية', icon: House },
+  { id: 'quran', label: 'المصحف', icon: BookOpen },
   { id: 'memorize', label: 'وضع الحفظ', icon: GraduationCap },
   { id: 'revision', label: 'خطط المراجعة والتثبيت', icon: CalendarClock },
   { id: 'stats', label: 'إحصائيات الأداء', icon: BarChart3 },

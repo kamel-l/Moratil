@@ -16,7 +16,9 @@
     "test:seed": "node scripts/validate-seed.mjs",
     "db:apply": "node scripts/apply-supabase.mjs",
     "quran:source": "node scripts/tanzil-to-json.mjs",
-    "quran:import": "node scripts/import-quran.mjs"
+    "quran:import": "node scripts/import-quran.mjs",
+    "quran:tafsir": "node scripts/build-tafsir-data.mjs",
+    "quran:tajweed": "node scripts/build-tajweed-data.mjs"
   },
   "dependencies": {
     "@capacitor-community/speech-recognition": "^7.0.1",

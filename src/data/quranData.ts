@@ -1287,3 +1287,318 @@ export async function getQuranPage(
   quranPageCache[cacheKey] = pageAyahs;
   return pageAyahs;
 }
+
+interface TafsirSurahEntry {
+  number: number;
+  ayahCount: number;
+  ayahs: string[];
+}
+
+export interface TafsirDocument {
+  riwaya: 'hafs';
+  edition: string;
+  nameAr: string;
+  totalAyahs: number;
+  surahs: TafsirSurahEntry[];
+}
+
+const TAFSIR_URL = `${import.meta.env.BASE_URL}quran/tafsir.json`;
+
+let tafsirDocumentCache: TafsirDocument | null = null;
+let tafsirDocumentRequest: Promise<TafsirDocument> | null = null;
+
+/**
+ * Validates the generated tafsir file before it reaches any screen. The file
+ * is built once by `scripts/build-tafsir-data.mjs`, so a malformed download
+ * means the asset is corrupt, not that the tafsir needs "fixing".
+ */
+function parseTafsirDocument(value: unknown): TafsirDocument {
+  if (!isRecord(value) || !Array.isArray(value.surahs)) {
+    throw new Error('ملف التفسير غير صالح.');
+  }
+  if (value.surahs.length !== 114) {
+    throw new Error('ملف التفسير لا يحتوي على 114 سورة.');
+  }
+
+  const expectedTotal = getRiwayahTotalAyahs('hafs');
+  const surahs: TafsirSurahEntry[] = [];
+  let total = 0;
+
+  for (let index = 0; index < 114; index += 1) {
+    const raw = value.surahs[index];
+    if (!isRecord(raw) || raw.number !== index + 1 || !Array.isArray(raw.ayahs)) {
+      throw new Error(`بيانات السورة ${index + 1} غير صالحة في ملف التفسير.`);
+    }
+
+    const expected = getSurahMetaForRiwaya('hafs', index + 1).numberOfAyahs;
+    if (raw.ayahs.length !== expected) {
+      throw new Error(`عدد آيات تفسير السورة ${index + 1} لا يطابق ترقيم رواية حفص.`);
+    }
+
+    const texts: string[] = [];
+    for (let position = 0; position < expected; position += 1) {
+      const text = raw.ayahs[position];
+      if (typeof text !== 'string' || text.trim() === '') {
+        throw new Error(`تفسير الآية ${index + 1}:${position + 1} فارغ.`);
+      }
+      texts.push(text);
+    }
+
+    total += expected;
+    surahs.push({ number: index + 1, ayahCount: expected, ayahs: texts });
+  }
+
+  if (total !== expectedTotal) {
+    throw new Error(`ملف التفسير غير مكتمل: ${total} آية بدل ${expectedTotal}.`);
+  }
+
+  return {
+    riwaya: 'hafs',
+    edition: typeof value.edition === 'string' ? value.edition : 'ar.muyassar',
+    nameAr: typeof value.nameAr === 'string' ? value.nameAr : 'التفسير الميسر',
+    totalAyahs: total,
+    surahs,
+  };
+}
+
+/**
+ * Loads the bundled tafsir once per session. The asset is local (served from
+ * `public/quran`), so the app never needs a tafsir API.
+ */
+export function loadTafsir(): Promise<TafsirDocument> {
+  if (tafsirDocumentCache) return Promise.resolve(tafsirDocumentCache);
+  if (tafsirDocumentRequest) return tafsirDocumentRequest;
+
+  tafsirDocumentRequest = fetch(TAFSIR_URL)
+    .then(async (response) => {
+      if (!response.ok) {
+        throw new Error(`تعذر تحميل التفسير (${response.status}).`);
+      }
+      const document = parseTafsirDocument((await response.json()) as unknown);
+      tafsirDocumentCache = document;
+      return document;
+    })
+    .catch((error: unknown) => {
+      tafsirDocumentRequest = null;
+      throw error;
+    });
+
+  return tafsirDocumentRequest;
+}
+
+/**
+ * يعيد نصّ التفسير الميسّر لآية واحدة بترقيم حفص، أو null إن لم يتوفر.
+ */
+export async function getAyahTafsir(
+  surahNumber: number,
+  ayahNumber: number,
+): Promise<string | null> {
+  const document = await loadTafsir();
+  const text = document.surahs[surahNumber - 1]?.ayahs[ayahNumber - 1];
+  return typeof text === 'string' && text.trim() !== '' ? text : null;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// أحكام التجويد — تلوين النص
+// ═══════════════════════════════════════════════════════════════
+
+export interface TajweedRule {
+  code: string;
+  nameAr: string;
+  color: string;
+}
+
+/** مقطع متتابع من نصّ الآية يحمل حكمًا واحدًا ('' = غير ملوّن). */
+export interface TajweedRun {
+  code: string;
+  length: number;
+}
+
+interface TajweedSurahEntry {
+  number: number;
+  ayahCount: number;
+  /** مقاطع مضغوطة بصيغة `<رمز><طول>…`، أو null إذا لم تحوِ الآية أحكامًا. */
+  ayahs: (string | null)[];
+}
+
+export interface TajweedDocument {
+  riwaya: 'hafs';
+  edition: string;
+  nameAr: string;
+  totalAyahs: number;
+  legend: TajweedRule[];
+  surahs: TajweedSurahEntry[];
+}
+
+const TAJWEED_URL = `${import.meta.env.BASE_URL}quran/tajweed.json`;
+const TAJWEED_RUN_PATTERN = /^([a-z.]\d+)+$/;
+
+let tajweedDocumentCache: TajweedDocument | null = null;
+let tajweedDocumentRequest: Promise<TajweedDocument> | null = null;
+
+/**
+ * يفكّ المقاطع المضغوطة إلى أزواج (رمز، طول). الصيغة `<رمز><طول>` حيث الرمز
+ * حرف واحد و `.` يعني نصًّا غير ملوّن، والطول عدد عشري.
+ */
+export function decodeTajweedRuns(packed: string): TajweedRun[] {
+  const runs: TajweedRun[] = [];
+  let index = 0;
+
+  while (index < packed.length) {
+    const code = packed[index];
+    index += 1;
+    let digits = '';
+    while (index < packed.length && packed[index] >= '0' && packed[index] <= '9') {
+      digits += packed[index];
+      index += 1;
+    }
+    runs.push({ code: code === '.' ? '' : code, length: Number(digits) });
+  }
+
+  return runs;
+}
+
+/**
+ * Validates the generated tajweed file before it reaches the reader. The asset
+ * is built once by `scripts/build-tajweed-data.mjs`; a malformed download means
+ * the file is corrupt, not that the rules need fixing.
+ */
+function parseTajweedDocument(value: unknown): TajweedDocument {
+  if (!isRecord(value) || !Array.isArray(value.surahs) || !Array.isArray(value.legend)) {
+    throw new Error('ملف أحكام التجويد غير صالح.');
+  }
+  if (value.surahs.length !== 114) {
+    throw new Error('ملف أحكام التجويد لا يحتوي على 114 سورة.');
+  }
+
+  const legend: TajweedRule[] = [];
+  for (const raw of value.legend) {
+    if (
+      !isRecord(raw) ||
+      typeof raw.code !== 'string' ||
+      !/^[a-z]$/.test(raw.code) ||
+      typeof raw.nameAr !== 'string' ||
+      typeof raw.color !== 'string'
+    ) {
+      throw new Error('قائمة أحكام التجويد غير صالحة.');
+    }
+    legend.push({ code: raw.code, nameAr: raw.nameAr, color: raw.color });
+  }
+  if (legend.length === 0) {
+    throw new Error('ملف أحكام التجويد لا يحتوي على أي حكم.');
+  }
+
+  const expectedTotal = getRiwayahTotalAyahs('hafs');
+  const surahs: TajweedSurahEntry[] = [];
+  let total = 0;
+
+  for (let index = 0; index < 114; index += 1) {
+    const raw = value.surahs[index];
+    if (!isRecord(raw) || raw.number !== index + 1 || !Array.isArray(raw.ayahs)) {
+      throw new Error(`بيانات السورة ${index + 1} غير صالحة في ملف أحكام التجويد.`);
+    }
+
+    const expected = getSurahMetaForRiwaya('hafs', index + 1).numberOfAyahs;
+    if (raw.ayahs.length !== expected) {
+      throw new Error(`عدد آيات تجويد السورة ${index + 1} لا يطابق ترقيم رواية حفص.`);
+    }
+
+    const ayahs: (string | null)[] = [];
+    for (let position = 0; position < expected; position += 1) {
+      const packed = raw.ayahs[position];
+      if (packed === null || packed === undefined) {
+        ayahs.push(null);
+        continue;
+      }
+      if (typeof packed !== 'string' || !TAJWEED_RUN_PATTERN.test(packed)) {
+        throw new Error(`مقاطع تجويد الآية ${index + 1}:${position + 1} غير صالحة.`);
+      }
+      ayahs.push(packed);
+    }
+
+    total += expected;
+    surahs.push({ number: index + 1, ayahCount: expected, ayahs });
+  }
+
+  if (total !== expectedTotal) {
+    throw new Error(`ملف أحكام التجويد غير مكتمل: ${total} آية بدل ${expectedTotal}.`);
+  }
+
+  return {
+    riwaya: 'hafs',
+    edition: typeof value.edition === 'string' ? value.edition : 'quran-tajweed',
+    nameAr: typeof value.nameAr === 'string' ? value.nameAr : 'أحكام التجويد',
+    totalAyahs: total,
+    legend,
+    surahs,
+  };
+}
+
+/**
+ * Loads the bundled tajweed asset once per session. The colours are drawn over
+ * the Hafs text the app already ships, so no network call is needed.
+ */
+export function loadTajweed(): Promise<TajweedDocument> {
+  if (tajweedDocumentCache) return Promise.resolve(tajweedDocumentCache);
+  if (tajweedDocumentRequest) return tajweedDocumentRequest;
+
+  tajweedDocumentRequest = fetch(TAJWEED_URL)
+    .then(async (response) => {
+      if (!response.ok) {
+        throw new Error(`تعذر تحميل أحكام التجويد (${response.status}).`);
+      }
+      const document = parseTajweedDocument((await response.json()) as unknown);
+      tajweedDocumentCache = document;
+      return document;
+    })
+    .catch((error: unknown) => {
+      tajweedDocumentRequest = null;
+      throw error;
+    });
+
+  return tajweedDocumentRequest;
+}
+
+/**
+ * يعيد مقاطع أحكام التجويد لآية واحدة بترقيم حفص، أو null إن لم تتوفر.
+ */
+export async function getAyahTajweed(
+  surahNumber: number,
+  ayahNumber: number,
+): Promise<TajweedRun[] | null> {
+  const document = await loadTajweed();
+  const packed = document.surahs[surahNumber - 1]?.ayahs[ayahNumber - 1];
+  return typeof packed === 'string' ? decodeTajweedRuns(packed) : null;
+}
+
+export interface JuzStart {
+  juz: number;
+  /** رقم الصفحة التي يبدأ عندها الجزء في المصحف. */
+  page: number;
+  surahNumber: number;
+  surahName: string;
+}
+
+/**
+ * يعيد بداية كل جزء (رقم الصفحة والسورة) بمسح النص المحمّل في الذاكرة،
+ * لتفادي تحميل كل صفحات المصحف عند بناء قائمة الأجزاء في القارئ.
+ */
+export async function getJuzStartPages(riwaya: Riwaya = 'hafs'): Promise<JuzStart[]> {
+  const document = riwaya === 'warsh' ? await loadWarshText() : await loadHafsText();
+  const starts = new Map<number, JuzStart>();
+
+  for (const entry of document.surahs) {
+    const meta = getSurahMetaForRiwaya(riwaya, entry.number);
+    entry.juz.forEach((juzNumber, index) => {
+      if (starts.has(juzNumber)) return;
+      starts.set(juzNumber, {
+        juz: juzNumber,
+        page: entry.pages[index],
+        surahNumber: entry.number,
+        surahName: meta.name,
+      });
+    });
+  }
+
+  return Array.from(starts.values()).sort((a, b) => a.juz - b.juz);
+}
