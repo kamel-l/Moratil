@@ -5,13 +5,17 @@ import {
   ChevronLeft,
   Flame,
   GraduationCap,
+  LogIn,
+  LogOut,
   Minus,
   Orbit,
   Plus,
   Target,
+  Volume2,
 } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
-import type { UserStats, VerseMastery } from '../types/quran';
+import type { Riwaya, UserStats, VerseMastery } from '../types/quran';
+import { cn } from '../utils/cn';
 import { ALL_SURAHS } from '../data/quranSurahsList';
 import {
   getDailyRecitationActivity,
@@ -28,6 +32,14 @@ interface HomeDashboardProps {
   onResumeVerse: (surahNumber: number, ayahNumber: number) => void;
   onOpenReview: () => void;
   onOpenStats: () => void;
+  /** عناصر تحكّم مختصرة كانت في الشريط العلوي، أُعيدت هنا بعد حذفه. */
+  riwaya: Riwaya;
+  onRiwayaChange: (riwaya: Riwaya) => void;
+  userEmail: string | null;
+  onOpenLogin: () => void;
+  onSignOut: () => void;
+  isAudioPlayerOpen: boolean;
+  onToggleAudioPlayer: () => void;
 }
 
 export const HomeDashboard: React.FC<HomeDashboardProps> = ({
@@ -38,6 +50,13 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   onResumeVerse,
   onOpenReview,
   onOpenStats,
+  riwaya,
+  onRiwayaChange,
+  userEmail,
+  onOpenLogin,
+  onSignOut,
+  isAudioPlayerOpen,
+  onToggleAudioPlayer,
 }) => {
   const [dailyGoal, setDailyGoal] = useState(getDailyVerseGoal);
   const reduceMotion = useReducedMotion();
@@ -50,8 +69,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   const latestVerse = useMemo(
     () =>
       Object.values(verseMasteryMap).sort(
-        (a, b) =>
-          (Date.parse(b.lastReviewedAt) || 0) - (Date.parse(a.lastReviewedAt) || 0),
+        (a, b) => (Date.parse(b.lastReviewedAt) || 0) - (Date.parse(a.lastReviewedAt) || 0),
       )[0],
     [verseMasteryMap],
   );
@@ -67,6 +85,83 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 
   return (
     <div className="mx-auto max-w-5xl space-y-6" dir="rtl">
+      {/* شريط تحكّم مختصر: الرواية · التلاوة · الحساب (كان في الشريط العلوي قبل حذفه) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-stone-200 bg-white p-2 shadow-xs">
+        <div
+          role="group"
+          aria-label="اختيار الرواية"
+          title="اختيار الرواية: حفص عن عاصم أو ورش عن نافع"
+          className="flex shrink-0 items-center rounded-xl border border-stone-200 bg-stone-50 p-0.5"
+        >
+          <button
+            type="button"
+            onClick={() => onRiwayaChange('hafs')}
+            aria-pressed={riwaya === 'hafs'}
+            className={cn(
+              'cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-600',
+              riwaya === 'hafs'
+                ? 'bg-emerald-700 text-white shadow-xs'
+                : 'text-stone-600 hover:text-stone-900',
+            )}
+          >
+            حفص
+          </button>
+          <button
+            type="button"
+            onClick={() => onRiwayaChange('warsh')}
+            aria-pressed={riwaya === 'warsh'}
+            className={cn(
+              'cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-600',
+              riwaya === 'warsh'
+                ? 'bg-emerald-700 text-white shadow-xs'
+                : 'text-stone-600 hover:text-stone-900',
+            )}
+          >
+            ورش
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onToggleAudioPlayer}
+            aria-pressed={isAudioPlayerOpen}
+            title="مشغل تلاوات القرّاء"
+            className={cn(
+              'flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600',
+              isAudioPlayerOpen
+                ? 'border-emerald-700 bg-emerald-700 text-white'
+                : 'border-stone-200 bg-stone-50 text-stone-700 hover:border-emerald-300 hover:bg-emerald-50/60',
+            )}
+          >
+            <Volume2 className="h-4 w-4 shrink-0" />
+            <span>{isAudioPlayerOpen ? 'قارئ نشط' : 'التلاوة'}</span>
+          </button>
+
+          {userEmail ? (
+            <button
+              type="button"
+              onClick={onSignOut}
+              title={`تسجيل الخروج من ${userEmail}`}
+              className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-700 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500"
+            >
+              <LogOut className="h-4 w-4 shrink-0" />
+              <span>خروج</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenLogin}
+              title="تسجيل الدخول لمزامنة تقدمك بين أجهزتك"
+              className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+            >
+              <LogIn className="h-4 w-4 shrink-0" />
+              <span>دخول</span>
+            </button>
+          )}
+        </div>
+      </div>
+
       <motion.section
         initial={reduceMotion ? false : { opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}

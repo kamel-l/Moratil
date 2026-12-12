@@ -163,6 +163,7 @@ export const QuranReader: React.FC<QuranReaderProps> = ({ riwaya, allSurahs }) =
   const [tajweedRules, setTajweedRules] = useState<TajweedRule[]>([]);
   const [tajweedByAyah, setTajweedByAyah] = useState<Map<string, TajweedRun[]>>(new Map());
   const [legendOpen, setLegendOpen] = useState(false);
+  const [surahPickerOpen, setSurahPickerOpen] = useState(false);
 
   const measureRef = useRef<HTMLDivElement>(null);
   // نقطة بداية اللمس لتحديد اتجاه السحب (تنقّل بالسحب فقط على الجوال).
@@ -294,6 +295,15 @@ export const QuranReader: React.FC<QuranReaderProps> = ({ riwaya, allSurahs }) =
     setPage(Math.min(TOTAL_PAGES, Math.max(1, next)));
   }, []);
 
+  const goToSurah = useCallback(
+    (surahNumber: number) => {
+      const meta = surahMetaByNumber.get(surahNumber);
+      if (meta) goToPage(meta.pageStart);
+      setSurahPickerOpen(false);
+    },
+    [goToPage, surahMetaByNumber],
+  );
+
   // التنقّل بين الصفحات بالسحب باللمس فقط: السحب يمينًا يعرض التالية، ويسارًا السابقة.
   const handleTouchStart = (event: React.TouchEvent) => {
     const touch = event.touches[0];
@@ -313,51 +323,42 @@ export const QuranReader: React.FC<QuranReaderProps> = ({ riwaya, allSurahs }) =
   };
 
   const currentSurahName = ayahs[0]?.surahName ?? '';
-  const currentJuz = ayahs[0]?.juz ?? 0;
 
-  const navButtonClass =
-    'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-jade-100 transition-colors hover:border-gold-400/40 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer';
+  // أزرار عائمة داخل صفحة المصحف: تختصر التحكّم (السور/التجويد) بلا شريط منفصل.
+  const floatingButtonClass =
+    'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-gold-400/40 bg-jade-950/80 text-gold-200 shadow-lg shadow-jade-950/40 backdrop-blur-md transition-colors hover:border-gold-400/70 hover:bg-jade-900 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400 cursor-pointer';
 
-  const jumpButtonClass =
-    'inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-gold-400/30 bg-gold-400/10 px-3 text-xs font-bold text-gold-200 transition-colors hover:border-gold-400/60 hover:bg-gold-400/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400 cursor-pointer';
-
-  const activeButtonClass =
-    'inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-gold-400 bg-gold-400/25 px-3 text-xs font-bold text-white transition-colors hover:bg-gold-400/35 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400 cursor-pointer';
+  const floatingButtonActiveClass =
+    'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-gold-400 bg-gold-400 text-jade-950 shadow-lg shadow-gold-500/30 backdrop-blur-md transition-colors hover:bg-gold-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400 cursor-pointer';
 
   return (
     <div className="flex h-full flex-col gap-3">
-      {/* شريط التنقّل: يعرض رقم الصفحة والسورة الحالية وإعداد تلوين التجويد.
-          التنقّل بين الصفحات بالسحب باللمس فقط. */}
-      <div className="flex shrink-0 flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-3 py-2">
-        <span className="min-w-[7.5rem] text-center text-xs font-bold text-white sm:text-sm">
-          صفحة {arabicDigits(page)} / {arabicDigits(TOTAL_PAGES)}
-        </span>
-
-        <div className="min-w-0 flex-1 truncate text-xs text-jade-100/70">
-          {currentSurahName && (
-            <>
-              سورة {currentSurahName} · الجزء {arabicDigits(currentJuz)}
-            </>
-          )}
-        </div>
-
-        <div className="flex items-center gap-1.5">
+      {/* مساحة عرض الصفحة — تُقاس لضبط حجم الخط تلقائيًا ليتّسع الارتفاع المتاح.
+          التنقّل بين الصفحات بالسحب باللمس فقط، والتحكّم بأزرار عائمة بلا شريط. */}
+      <div
+        ref={measureRef}
+        className="relative min-h-0 flex-1"
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
+        {/* أزرار عائمة في الزاويتين المتقابلتين: التجويد يسارًا واختيار السورة يمينًا */}
+        <div className="absolute bottom-3 left-3 z-20 flex flex-col gap-2">
           {tajweedSupported && (
             <button
               type="button"
-              className={tajweedEnabled ? activeButtonClass : jumpButtonClass}
+              className={tajweedEnabled ? floatingButtonActiveClass : floatingButtonClass}
               aria-pressed={tajweedEnabled}
               onClick={() => setTajweedEnabled((value) => !value)}
+              aria-label="تلوين أحكام التجويد"
               title="تلوين أحكام التجويد"
             >
-              <Palette className="h-4 w-4" />
-              التجويد
+              <Palette className="h-5 w-5" />
             </button>
           )}
           {tajweedEnabled && (
             <button
               type="button"
-              className={navButtonClass}
+              className={floatingButtonClass}
               onClick={() => setLegendOpen(true)}
               aria-label="دلالة ألوان أحكام التجويد"
               title="دلالة الألوان"
@@ -366,15 +367,17 @@ export const QuranReader: React.FC<QuranReaderProps> = ({ riwaya, allSurahs }) =
             </button>
           )}
         </div>
-      </div>
-
-      {/* مساحة عرض الصفحة — تُقاس لضبط حجم الخط تلقائيًا ليتّسع الارتفاع المتاح */}
-      <div
-        ref={measureRef}
-        className="relative min-h-0 flex-1"
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-      >
+        <div className="absolute right-3 bottom-3 z-20">
+          <button
+            type="button"
+            className={floatingButtonClass}
+            onClick={() => setSurahPickerOpen(true)}
+            aria-label="اختيار السورة"
+            title="اختيار السورة"
+          >
+            <BookOpen className="h-5 w-5" />
+          </button>
+        </div>
         {isLoading ? (
           <div
             className="flex h-full items-center justify-center gap-2 text-gold-300"
@@ -392,6 +395,7 @@ export const QuranReader: React.FC<QuranReaderProps> = ({ riwaya, allSurahs }) =
           </div>
         ) : (
           <FitPageToHeight
+            key={page}
             measureRef={measureRef}
             reservePx={8}
             className="flex h-full items-center justify-center"
@@ -411,9 +415,39 @@ export const QuranReader: React.FC<QuranReaderProps> = ({ riwaya, allSurahs }) =
         )}
       </div>
 
-      <p className="shrink-0 text-center text-[11px] font-medium text-jade-100/50">
-        اسحب يمينًا ويسارًا للتنقل بين الصفحات
-      </p>
+      {/* قائمة السور */}
+      <Modal
+        open={surahPickerOpen}
+        onClose={() => setSurahPickerOpen(false)}
+        title="اختيار السورة"
+        description="انتقل إلى بداية أي سورة من سور القرآن الكريم"
+        icon={<BookOpen className="h-5 w-5" />}
+        size="lg"
+      >
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {allSurahs.map((surah) => (
+            <button
+              key={surah.number}
+              type="button"
+              onClick={() => goToSurah(surah.number)}
+              aria-current={currentSurahName === surah.name ? 'true' : undefined}
+              className="flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2 text-right transition-colors hover:border-emerald-400 hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 cursor-pointer"
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-xs font-bold text-emerald-800">
+                {arabicDigits(surah.number)}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate font-quran text-sm text-stone-900">
+                  {surah.name}
+                </span>
+                <span className="block text-[11px] text-stone-500">
+                  {arabicDigits(surah.numberOfAyahs)} آية
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </Modal>
 
       {/* التفسير الميسّر للآية */}
       <Modal

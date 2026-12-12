@@ -38,6 +38,11 @@ export function Modal({
   size = 'md',
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -56,6 +61,24 @@ export function Modal({
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [open, onClose]);
+
+  /**
+   * يجعل زر الرجوع في أندرويد يُغلق النافذة بدل الخروج من التطبيق: نضيف مدخلًا في سجل
+   * التصفّح عند الفتح، فيعود إليه زر الرجوع ويُطلق `popstate` فنُغلق النافذة.
+   */
+  useEffect(() => {
+    if (!open) return;
+
+    window.history.pushState({ modal: true }, '');
+    const handlePopState = () => onCloseRef.current();
+    window.addEventListener('popstate', handlePopState);
+
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      // عند الإغلاق من الواجهة (لا بزر الرجوع) نحذف المدخل المُضاف لنُبقي السجل نظيفًا.
+      if ((window.history.state as { modal?: boolean } | null)?.modal) window.history.back();
+    };
+  }, [open]);
 
   if (!open) return null;
 

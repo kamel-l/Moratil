@@ -1,13 +1,39 @@
 /**
  * غلاف موحّد حول التعرّف على الكلام.
- * - على أندرويد/iOS يستخدم @capacitor-community/speech-recognition.
+ * - على أندرويد: يستخدم في الوضع المتّصل plugin أصليًا مخصّصًا (`ContinuousSpeech`)
+ *   يُبقي الميكروفون مستمعًا عبر سكتات الوقف، وإلا يعود إلى
+ *   @capacitor-community/speech-recognition.
+ * - على iOS يستخدم @capacitor-community/speech-recognition.
  * - على الويب (أثناء التطوير) يستخدم Web Speech API إن توفّر في المتصفح.
  */
-import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { SpeechRecognition } from '@capacitor-community/speech-recognition';
 
 /** لغة التعرّف الافتراضية للعربية. */
 const RECOGNITION_LANGUAGE = 'ar-SA';
+
+/**
+ * plugin أصلي مخصّص (أندرويد) للتعرّف المتّصل: يُطيل مُهَل السكتة قبل إنهاء المقطع
+ * فيبقى الميكروفون مستمعًا عبر سكتات الوقف بين الآيات، ويُعيد التشغيل داخليًا فورًا
+ * عند أي توقّف مع تجميع النص تراكميًا.
+ */
+interface ContinuousSpeechNativePlugin {
+  start(options: { language?: string; silenceMs?: number }): Promise<void>;
+  stop(): Promise<void>;
+  addListener(
+    eventName: 'partialResults',
+    listenerFunc: (data: { matches: string[] }) => void,
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: 'speechError',
+    listenerFunc: (data: { message: string }) => void,
+  ): Promise<PluginListenerHandle>;
+}
+
+const ContinuousSpeech = registerPlugin<ContinuousSpeechNativePlugin>('ContinuousSpeech');
+
+/** هل الـplugin الأصلي متاح؟ تبقى null قبل أول محاولة. */
+let continuousSpeechAvailable: boolean | null = null;
 
 export interface RecitationStartOptions {
   /** يُستدعى مع كل تحديث للنص المُتعرَّف عليه. */
@@ -64,6 +90,10 @@ function getWebSpeechCtor(): WebSpeechCtor | null {
 
 let nativePartialListener: PluginListenerHandle | null = null;
 let webRecognition: WebSpeechInstance | null = null;
+
+// ── حالة جلسة التعرّف المتّصل عبر الـplugin الأصلي المخصّص ──
+let continuousNativeActive = false;
+let continuousNativeListeners: PluginListenerHandle[] = [];
 
 // ── حالة جلسة التسميع المتّصل (تجميع النص عبر مقاطع الاستماع المتعددة) ──
 interface ContinuousSession {
@@ -150,6 +180,58 @@ function clearContinuousTimers(session: ContinuousSession): void {
     clearInterval(session.watchdog);
     session.watchdog = null;
   }
+}
+
+/** مهلة السكتة قبل إنهاء المقطع عبر الـplugin الأصلي (٥ ثوانٍ) — تكفي لسكتات الوقف. */
+const CONTINUOUS_SILENCE_MS = 5000;
+
+/**
+ * يبدأ التعرّف المتّصل عبر الـplugin الأصلي. يعيد false إن لم يكن متاحًا (كأن يكون
+ * التطبيق على iOS أو لم يُسجَّل الـplugin) ليُرجع المتصل إلى المسار الاحتياطي.
+ */
+async function startNativeSpeechContinuous(options: RecitationStartOptions): Promise<boolean> {
+  if (continuousSpeechAvailable === false) return false;
+
+  const listeners: PluginListenerHandle[] = [];
+  try {
+    listeners.push(
+      await ContinuousSpeech.addListener('partialResults', (data) => {
+        const text = data.matches?.[0];
+        if (text) options.onText(text, false);
+      }),
+    );
+    listeners.push(
+      await ContinuousSpeech.addListener('speechError', (data) => {
+        options.onError?.(data.message);
+      }),
+    );
+    await ContinuousSpeech.start({
+      language: RECOGNITION_LANGUAGE,
+      silenceMs: CONTINUOUS_SILENCE_MS,
+    });
+  } catch {
+    await removeHandles(listeners);
+    continuousSpeechAvailable = false;
+    return false;
+  }
+
+  continuousSpeechAvailable = true;
+  continuousNativeListeners = listeners;
+  continuousNativeActive = true;
+  return true;
+}
+
+async function stopNativeSpeechContinuous(): Promise<void> {
+  if (!continuousNativeActive) return;
+  continuousNativeActive = false;
+  try {
+    await ContinuousSpeech.stop();
+  } catch {
+    // تجاهل: قد تكون الجلسة منتهية بالفعل.
+  }
+  const listeners = continuousNativeListeners;
+  continuousNativeListeners = [];
+  await removeHandles(listeners);
 }
 
 async function startNativeContinuous(options: RecitationStartOptions): Promise<void> {
@@ -251,7 +333,10 @@ export async function startRecitation(options: RecitationStartOptions): Promise<
 
   if (Capacitor.isNativePlatform()) {
     if (options.continuous) {
-      await startNativeContinuous(options);
+      // الـplugin الأصلي يُبقي الميكروفون متّصلًا عبر سكتات الوقف؛ وإن لم يتوفّر
+      // (مثل iOS) نعود إلى المسار الاحتياطي القائم على إعادة تشغيل المُعرّف.
+      const started = await startNativeSpeechContinuous(options);
+      if (!started) await startNativeContinuous(options);
       return;
     }
 
@@ -309,7 +394,10 @@ export async function startRecitation(options: RecitationStartOptions): Promise<
 /** يوقف الاستماع ويحرّر الموارد. */
 export async function stopRecitation(): Promise<void> {
   if (Capacitor.isNativePlatform()) {
-    // إنهاء جلسة التسميع المتّصل ومنع أي إعادة تشغيل مجدولة.
+    // إنهاء جلسة الـplugin الأصلي المتّصل إن كانت نشطة.
+    await stopNativeSpeechContinuous();
+
+    // إنهاء جلسة التسميع المتّصل الاحتياطية ومنع أي إعادة تشغيل مجدولة.
     if (continuousSession) {
       const session = continuousSession;
       continuousSession = null;

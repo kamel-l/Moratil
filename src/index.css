@@ -301,8 +301,11 @@
   box-shadow: 0 30px 70px -24px rgba(0, 0, 0, 0.8);
 }
 
+/* جميع قياسات زخارف الصفحة بـ em نسبةً إلى خطّ المصحف، حتى تتقلّص الصفحة
+   كلّها بنسبة واحدة عند ضبط الملاءمة بدل أن تبقى الزخارف بحجم ثابت فتقطع أسفل الصفحة. */
 .mushaf-page-inner {
   position: relative;
+  font-size: var(--mushaf-font, 1.3rem);
   border-radius: 1.15rem;
   background-color: var(--color-jade-950);
   background-image:
@@ -311,14 +314,11 @@
       color-mix(in srgb, var(--color-gold-400) 8%, transparent),
       transparent 55%
     ),
-    radial-gradient(
-      color-mix(in srgb, var(--color-jade-500) 5%, transparent) 1px,
-      transparent 1px
-    );
+    radial-gradient(color-mix(in srgb, var(--color-jade-500) 5%, transparent) 1px, transparent 1px);
   background-size:
     auto,
     24px 24px;
-  padding: 2rem 1.5rem 1.25rem;
+  padding: 1.33em 1em 0.83em;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-gold-400) 20%, transparent);
 }
 
@@ -327,11 +327,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  margin: 0 auto 1.25rem;
-  padding: 0.55rem 1.25rem;
+  gap: 0.33em;
+  margin: 0 auto 0.83em;
+  padding: 0.37em 0.83em;
   border: 1px solid color-mix(in srgb, var(--color-gold-400) 50%, transparent);
-  border-radius: 0.75rem;
+  border-radius: 0.5em;
   background: linear-gradient(
     90deg,
     color-mix(in srgb, var(--color-gold-400) 4%, transparent),
@@ -355,8 +355,8 @@
 .mushaf-bismillah {
   text-align: center;
   color: var(--color-gold-300);
-  margin-bottom: 1.5rem;
-  font-size: clamp(1.15rem, 3.5vw, 1.5rem);
+  margin-bottom: 1.25em;
+  font-size: 0.8em;
   line-height: 2;
 }
 
@@ -375,9 +375,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 1.9rem;
-  height: 1.9rem;
-  margin: 0 0.4rem;
+  min-width: 2.4em;
+  height: 2.4em;
+  margin: 0 0.5em;
   border-radius: 9999px;
   border: 1px solid color-mix(in srgb, var(--color-gold-400) 55%, transparent);
   background: radial-gradient(
@@ -387,7 +387,7 @@
   );
   color: var(--color-gold-200);
   font-family: 'Reem Kufi', 'Amiri', serif;
-  font-size: 0.8rem;
+  font-size: 0.53em;
   font-weight: 700;
   line-height: 1;
   vertical-align: middle;
@@ -411,11 +411,11 @@ button.mushaf-ayah-num:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
-  margin-top: 1.5rem;
+  gap: 0.35em;
+  margin-top: 1.6em;
   color: var(--color-gold-300);
   font-family: 'Reem Kufi', 'Amiri', serif;
-  font-size: 0.95rem;
+  font-size: 0.63em;
 }
 
 /* نمط صفحة التجويد الفاتح — ألوان الأحكام مصمّمة لخلفية ورقية فاتحة */

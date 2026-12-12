@@ -60,6 +60,25 @@ import { scheduleDueReviewReminder } from './services/revisionReminderService';
 /** Progress saved on the device without an account is namespaced under this id. */
 const LOCAL_USER_ID = 'local-device';
 
+/** مفتاح تذكّر تجاوز صفحة البداية بعد أول دخول للتطبيق. */
+const LANDING_SEEN_KEY = 'quran:landing-seen';
+
+function hasSeenLanding(): boolean {
+  try {
+    return localStorage.getItem(LANDING_SEEN_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function markLandingSeen(): void {
+  try {
+    localStorage.setItem(LANDING_SEEN_KEY, 'true');
+  } catch {
+    // التخزين غير متاح: نكتفي بتجاوز الصفحة في هذه الجلسة.
+  }
+}
+
 function getProgressSyncErrorMessage(error: unknown): string {
   console.error('[Sync] Full error:', error);
   const details =
@@ -109,7 +128,7 @@ function getProgressSyncErrorMessage(error: unknown): string {
 }
 
 export default function App() {
-  const [showLanding, setShowLanding] = useState<boolean>(true);
+  const [showLanding, setShowLanding] = useState<boolean>(() => !hasSeenLanding());
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [sessionUserId, setSessionUserId] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -151,7 +170,12 @@ export default function App() {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.4, ease: 'easeOut' }}
         >
-          <Landing onEnter={() => setShowLanding(false)} />
+          <Landing
+            onEnter={() => {
+              markLandingSeen();
+              setShowLanding(false);
+            }}
+          />
         </motion.div>
       </AnimatePresence>
     );
@@ -443,22 +467,11 @@ function AuthenticatedApp({
     >
       <div className="shrink-0">
         <Navbar
-          userEmail={userEmail}
-          onSignOut={onSignOut}
-          onOpenLogin={onOpenLogin}
           currentTab={currentTab}
           onSelectTab={handleSelectTab}
-          stats={stats}
-          forgottenVersesCount={forgottenVerses.length}
-          onOpenForgottenVerses={() => setCurrentTab('revision')}
-          onOpenRewards={() => setIsRewardsModalOpen(true)}
-          onToggleAudioPlayer={() => setIsAudioPlayerOpen(!isAudioPlayerOpen)}
-          isAudioPlaying={isAudioPlayerOpen}
           syncStatus={syncStatus}
           syncErrorMessage={syncErrorMessage}
           onRetrySync={handleRetrySync}
-          riwaya={riwaya}
-          onRiwayaChange={handleRiwayaChange}
         />
       </div>
 
@@ -476,12 +489,17 @@ function AuthenticatedApp({
               onResumeVerse={handleStartPracticingVerse}
               onOpenReview={() => setCurrentTab('revision')}
               onOpenStats={() => setCurrentTab('stats')}
+              riwaya={riwaya}
+              onRiwayaChange={handleRiwayaChange}
+              userEmail={userEmail}
+              onOpenLogin={onOpenLogin}
+              onSignOut={onSignOut}
+              isAudioPlayerOpen={isAudioPlayerOpen}
+              onToggleAudioPlayer={() => setIsAudioPlayerOpen(!isAudioPlayerOpen)}
             />
           )}
 
-          {currentTab === 'quran' && (
-            <QuranReader riwaya={riwaya} allSurahs={surahsForRiwaya} />
-          )}
+          {currentTab === 'quran' && <QuranReader riwaya={riwaya} allSurahs={surahsForRiwaya} />}
 
           {currentTab === 'memorize' && (
             <MemorizationMode
