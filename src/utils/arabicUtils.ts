@@ -76,19 +76,31 @@ export interface QuranWordMeta {
   normalized: string;
 }
 
+/**
+ * حرف عربي مقروء (دون الحركات وعلامات الضبط).
+ * يُستخدم لاستبعاد اصطلاحات ضبط المصحف القائمة بذاتها (مثل ۛ وۖ و۩) من تقطيع الكلمات،
+ * فهي ليست كلمات تُقرأ ولا يصحّ انتظار سماعها من المتلوّ.
+ */
+const ARABIC_LETTER_REGEX = /[\u0621-\u064A\u066E-\u06D3]/;
+
 export function extractWords(verseText: string): QuranWordMeta[] {
   if (!verseText) return [];
   // Clean decorative brackets or verse numbers if any in the original text
   const cleanOriginal = verseText.replace(/[\u06dd\ufd3e\ufd3f0-9٠-٩()]/g, ' ').trim();
   const rawWords = cleanOriginal.split(/\s+/).filter((w) => w.length > 0);
 
-  return rawWords.map((word, index) => {
-    return {
-      index,
-      original: word,
-      normalized: normalizeArabicText(word),
-    };
-  });
+  return (
+    rawWords
+      // اصطلاحات الضبط المفردة ليست كلمات؛ تُستبعد قبل الاحتساب والمقارنة.
+      .filter((word) => ARABIC_LETTER_REGEX.test(word))
+      .map((word, index) => {
+        return {
+          index,
+          original: word,
+          normalized: normalizeArabicText(word),
+        };
+      })
+  );
 }
 
 /**
@@ -174,8 +186,7 @@ export function findSimilarAyahs(
 
   return ayahs
     .filter(
-      (ayah) =>
-        ayah.surahNumber !== sourceSurahNumber || ayah.numberInSurah !== sourceAyahNumber,
+      (ayah) => ayah.surahNumber !== sourceSurahNumber || ayah.numberInSurah !== sourceAyahNumber,
     )
     .map((ayah) => {
       const candidateWords = normalizedVerseWords(ayah.text);
@@ -242,7 +253,10 @@ const RECITATION_LOOSE_THRESHOLD = 0.4;
  * يقارن نصًا منطوقًا (من التعرّف الصوتي) بنص آية ويُنتج تقييمًا تفصيليًا
  * لكل كلمة: مطابقة، قريبة، خاطئة، أو ناقصة، إضافة إلى الدقة والأخطاء.
  */
-export function evaluateRecitation(recitedText: string, expectedText: string): RecitationEvaluation {
+export function evaluateRecitation(
+  recitedText: string,
+  expectedText: string,
+): RecitationEvaluation {
   const expectedWords = extractWords(expectedText);
   const recitedWords = extractWords(recitedText);
   const m = expectedWords.length;
@@ -253,8 +267,7 @@ export function evaluateRecitation(recitedText: string, expectedText: string): R
       (word) => word.status === 'correct' || word.status === 'close',
     ).length;
     const score = words.reduce(
-      (total, word) =>
-        total + (word.status === 'correct' ? 1 : word.status === 'close' ? 0.8 : 0),
+      (total, word) => total + (word.status === 'correct' ? 1 : word.status === 'close' ? 0.8 : 0),
       0,
     );
     const accuracy = m > 0 ? Math.round((score / m) * 100) : 0;
@@ -280,7 +293,11 @@ export function evaluateRecitation(recitedText: string, expectedText: string): R
     similarity: 0,
   }));
 
-  if (m === 0) return buildResult([], recitedWords.map((word) => word.original));
+  if (m === 0)
+    return buildResult(
+      [],
+      recitedWords.map((word) => word.original),
+    );
   if (n === 0) return buildResult(allMissing, []);
 
   // مصفوفة التشابه بين كل كلمة متوقعة وكل كلمة منطوقة
@@ -409,6 +426,59 @@ export function evaluateRecitation(recitedText: string, expectedText: string): R
   }
 
   return buildResult(results, extras);
+}
+
+// ────────────────────────────────────────────────────────────
+// الكشف التدريجي للآيات أثناء التسميع
+// ────────────────────────────────────────────────────────────
+
+/** أقل تشابه لاعتبار كلمة منطوقة مطابقة لكلمة الآية. */
+const AYAH_COVERAGE_MATCH_THRESHOLD = 0.6;
+/** نسبة كلمات الآية المطلوب مطابقتها لاعتبارها مُسمَّعة. */
+const AYAH_COVERAGE_RATIO = 0.8;
+/** أقصى عدد كلمات يُتجاوزها بحثًا عن الكلمة المتوقعة قبل اعتبارها مفقودة. */
+const AYAH_COVERAGE_MAX_GAP = 5;
+
+/**
+ * يَعُدّ النصوص المتتابعة من البداية التي غطّاها النص المُتعرَّف عليه،
+ * مع مراعاة الترتيب والتشابه الصوتي. تُستخدم لكشف الآيات تدريجيًا في
+ * «المقطع المخفي» أثناء التسميع دون تدخّل يدوي.
+ */
+export function countCoveredAyahs(ayahTexts: string[], recitedText: string): number {
+  const recitedWords = extractWords(recitedText).map((word) => word.normalized);
+  if (recitedWords.length === 0) return 0;
+
+  let cursor = 0;
+  let covered = 0;
+
+  for (const ayahText of ayahTexts) {
+    const expectedWords = extractWords(ayahText).map((word) => word.normalized);
+    if (expectedWords.length === 0) continue;
+
+    let matched = 0;
+    let searchFrom = cursor;
+    for (const expected of expectedWords) {
+      // نبحث ضمن نافذة محدودة حتى لا تُطابَق كلمة متأخّرة قبل أوانها.
+      const windowEnd = Math.min(recitedWords.length, searchFrom + AYAH_COVERAGE_MAX_GAP);
+      let foundIndex = -1;
+      for (let index = searchFrom; index < windowEnd; index += 1) {
+        if (wordSimilarity(expected, recitedWords[index]) >= AYAH_COVERAGE_MATCH_THRESHOLD) {
+          foundIndex = index;
+          break;
+        }
+      }
+      if (foundIndex === -1) break;
+      matched += 1;
+      searchFrom = foundIndex + 1;
+    }
+
+    // لا نكشف الآية التالية قبل إتمام معظم كلمات الحالية.
+    if (matched / expectedWords.length < AYAH_COVERAGE_RATIO) break;
+    covered += 1;
+    cursor = searchFrom;
+  }
+
+  return covered;
 }
 
 /**

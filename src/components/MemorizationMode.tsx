@@ -25,6 +25,7 @@ import { getAyahPageNumber, getSurahWithAyahs } from '../data/quranData';
 import { SurahMeta } from '../data/quranSurahsList';
 import { getAyahAudioUrl, getRecitersByRiwaya, POPULAR_RECITERS } from '../utils/audioReciters';
 import {
+  countCoveredAyahs,
   evaluateRecitation,
   extractWords,
   removeOpeningBasmalah,
@@ -275,70 +276,67 @@ const MushafPassage: React.FC<MushafPassageProps> = ({
   const hasMasked = ayahs.some((a) => shouldMask(a));
 
   return (
-    <div
-      className={`relative rounded-xl border-[3px] border-double border-amber-700/60 bg-[#fdf8e7] shadow-inner ${
-        compact ? 'px-3 py-3' : 'px-4 py-5 sm:px-6 sm:py-6'
-      }`}
-    >
-      <span
-        className="pointer-events-none absolute top-1 right-1.5 select-none text-xs text-amber-700/40"
-        aria-hidden="true"
-      >
-        ۞
-      </span>
-      <span
-        className="pointer-events-none absolute top-1 left-1.5 select-none text-xs text-amber-700/40"
-        aria-hidden="true"
-      >
-        ۞
-      </span>
-      <span
-        className="pointer-events-none absolute bottom-1 right-1.5 select-none text-xs text-amber-700/40"
-        aria-hidden="true"
-      >
-        ۞
-      </span>
-      <span
-        className="pointer-events-none absolute bottom-1 left-1.5 select-none text-xs text-amber-700/40"
-        aria-hidden="true"
-      >
-        ۞
-      </span>
-
+    // إطار صفحة مصحف ورقية: حاشية ذهبية معدنية، ثم إطار داخلي مزدوج، وأرضية ورقية كريمية.
+    <div className="relative rounded-3xl bg-gradient-to-br from-amber-300 via-amber-100 to-amber-500/80 p-[3px] shadow-[0_18px_40px_-24px_rgba(80,55,10,0.6)]">
       <div
-        dir="rtl"
-        className={`font-quran text-stone-900 ${
-          compact ? 'text-xl leading-[2.2] sm:text-2xl' : 'text-2xl leading-[2.5] sm:text-[1.75rem]'
+        className={`relative rounded-[1.15rem] border-[3px] border-double border-amber-700/50 bg-[#fdf8e7] shadow-[inset_0_0_26px_-10px_rgba(170,130,55,0.45)] ${
+          compact ? 'px-3 py-3' : 'px-4 py-5 sm:px-6 sm:py-6'
         }`}
       >
-        {ayahs.map((ayah) => {
-          const masked = shouldMask(ayah);
-          return (
-            <React.Fragment key={ayah.numberInSurah}>
-              <span className={masked ? 'select-none opacity-80 blur-sm' : ''}>{ayah.text}</span>
-              <button
-                type="button"
-                onClick={() => onToggleAyah(ayah.numberInSurah)}
-                title={masked ? 'اكشف الآية' : 'أخفِ الآية'}
-                aria-label={`الآية ${ayah.numberInSurah} — ${masked ? 'اكشف' : 'أخفِ'}`}
-                className={`mx-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full border px-1 align-middle text-[10px] font-bold transition-colors ${
-                  masked
-                    ? 'border-amber-700 bg-amber-100 text-amber-900 hover:bg-amber-200'
-                    : 'border-emerald-400 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                }`}
-              >
-                {arabicDigits(ayah.numberInSurah)}
-              </button>
-            </React.Fragment>
-          );
-        })}
-      </div>
+        {/* زخارف أركان الصفحة */}
+        {[
+          'top-[2px] right-[7px]',
+          'top-[2px] left-[7px]',
+          'bottom-[2px] right-[7px]',
+          'bottom-[2px] left-[7px]',
+        ].map((position) => (
+          <span
+            key={position}
+            aria-hidden="true"
+            className={`pointer-events-none absolute ${position} select-none text-xs text-amber-700/50`}
+          >
+            ۞
+          </span>
+        ))}
 
-      {hasMasked && (
-        <p className="mt-2 text-center text-[10px] text-amber-800/70">
-          اضغط على رقم الآية لكشفها أو إخفائها
-        </p>
-      )}
+        {/* نصّ الآيات متّصلًا كما في صفحة المصحف: مضبوط الطرفين وآخر سطر مُوسَّط */}
+        <div
+          dir="rtl"
+          className={`font-quran text-stone-900 [text-align:justify] [text-align-last:center] ${
+            compact
+              ? 'text-xl leading-[2.4] sm:text-2xl'
+              : 'text-2xl leading-[2.5] sm:text-[1.75rem]'
+          }`}
+        >
+          {ayahs.map((ayah) => {
+            const masked = shouldMask(ayah);
+            return (
+              <React.Fragment key={ayah.numberInSurah}>
+                <span className={masked ? 'select-none opacity-80 blur-sm' : ''}>{ayah.text}</span>
+                <button
+                  type="button"
+                  onClick={() => onToggleAyah(ayah.numberInSurah)}
+                  title={masked ? 'اكشف الآية' : 'أخفِ الآية'}
+                  aria-label={`الآية ${ayah.numberInSurah} — ${masked ? 'اكشف' : 'أخفِ'}`}
+                  className={`mx-[0.35em] inline-flex h-[2.4em] min-w-[2.4em] items-center justify-center rounded-full border text-[0.55em] font-bold align-middle transition-transform hover:scale-110 ${
+                    masked
+                      ? 'border-amber-600/70 bg-[radial-gradient(circle_at_50%_35%,#f8e7b4,#efd99b)] text-amber-900'
+                      : 'border-emerald-500/60 bg-[radial-gradient(circle_at_50%_35%,#dcf5e4,#c8ebd6)] text-emerald-900'
+                  }`}
+                >
+                  {arabicDigits(ayah.numberInSurah)}
+                </button>
+              </React.Fragment>
+            );
+          })}
+        </div>
+
+        {hasMasked && (
+          <p className="mt-2 text-center text-[10px] text-amber-800/70">
+            اضغط على رقم الآية لكشفها أو إخفائها
+          </p>
+        )}
+      </div>
     </div>
   );
 };
@@ -721,6 +719,20 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
         onText: (text) => {
           passageTranscriptRef.current = text;
           setPassageTranscript(text);
+          // كشف الآيات تدريجيًا في «المقطع المخفي» كلما سُمِع التسميع.
+          const coveredCount = countCoveredAyahs(
+            selectedAyahs.map((ayah) => ayah.text),
+            text,
+          );
+          if (coveredCount > 0) {
+            setRevealedAyahs((previous) => {
+              const next = new Set(previous);
+              for (let index = 0; index < coveredCount; index += 1) {
+                next.add(selectedAyahs[index].numberInSurah);
+              }
+              return next.size === previous.size ? previous : next;
+            });
+          }
         },
         onError: () => setPassageError('تعذّر التعرّف على الصوت. حاول مرة أخرى.'),
       });
@@ -731,7 +743,7 @@ export const MemorizationMode: React.FC<MemorizationModeProps> = ({
       setPassageError('تعذّر تشغيل الميكروفون. تأكّد من دعم الجهاز لخدمة التعرّف على الكلام.');
       setIsRecordingPassage(false);
     }
-  }, [isPageMode, stopPlayback]);
+  }, [isPageMode, selectedAyahs, stopPlayback]);
 
   const handleStopPassageRecitation = useCallback(async () => {
     await stopRecitation();

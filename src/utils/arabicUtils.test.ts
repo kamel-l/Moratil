@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  countCoveredAyahs,
   evaluateRecitation,
   extractWords,
   findSimilarAyahs,
@@ -128,6 +129,32 @@ describe('evaluateRecitation', () => {
   });
 });
 
+describe('countCoveredAyahs', () => {
+  const ayahs = [
+    'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+    'الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ',
+    'الرَّحْمَٰنِ الرَّحِيمِ',
+  ];
+
+  it('returns zero for an empty recitation', () => {
+    expect(countCoveredAyahs(ayahs, '')).toBe(0);
+  });
+
+  it('reveals only the fully recited leading ayahs', () => {
+    expect(countCoveredAyahs(ayahs, 'بسم الله الرحمن الرحيم')).toBe(1);
+    expect(countCoveredAyahs(ayahs, 'بسم الله الرحمن الرحيم الحمد لله رب العالمين')).toBe(2);
+  });
+
+  it('keeps an ayah hidden while it is still partially recited', () => {
+    expect(countCoveredAyahs(ayahs, 'بسم الله الرحمن')).toBe(0);
+    expect(countCoveredAyahs(ayahs, 'بسم الله الرحمن الرحيم الحمد لله')).toBe(1);
+  });
+
+  it('matches diacritic-free recitation with small recognition noise', () => {
+    expect(countCoveredAyahs(ayahs, 'بسم الله الرحمان الرحيم')).toBe(1);
+  });
+});
+
 describe('recordVerseResult', () => {
   beforeEach(() => {
     const store = new Map<string, string>();
@@ -190,6 +217,11 @@ describe('Arabic text helpers', () => {
     const words = extractWords('بِسْمِ ٱللّٰهِ ﴿١﴾');
     expect(words.map((word) => word.original)).toEqual(['بِسْمِ', 'ٱللّٰهِ']);
     expect(extractWords('')).toEqual([]);
+  });
+
+  it('ignores standalone mushaf pause and annotation marks as words', () => {
+    const words = extractWords('لَا رَيْبَ ۛ فِيهِ ۖ هُدًى ۩');
+    expect(words.map((word) => word.original)).toEqual(['لَا', 'رَيْبَ', 'فِيهِ', 'هُدًى']);
   });
 
   it('computes Levenshtein distance for inserts, deletes and identical strings', () => {
